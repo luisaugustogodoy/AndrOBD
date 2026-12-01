@@ -67,6 +67,7 @@ def nodes():
                 l, t, r, b = map(int, m.groups())
                 result.append({"id": n.get("resource-id", ""), "text": n.get("text", ""),
                                "pkg": n.get("package", ""), "cls": n.get("class", ""),
+                               "desc": n.get("content-desc", ""),
                                "l": l, "t": t, "r": r, "b": b})
             return result
         time.sleep(2)
@@ -165,6 +166,38 @@ def allow_permission_dialogs():
         time.sleep(2)
 
 
+def choose_demo_ecu():
+    """the demo asks which ECU to simulate: take the first CAN engine ECU"""
+    time.sleep(2)
+    for n in nodes():
+        if n["text"].startswith("0x7E8"):
+            log("-- ECU dialog: tapping '%s'" % n["text"])
+            shot("ecu_dialog")
+            tap(n)
+            time.sleep(3)
+            return
+    log("!! no ECU dialog after the demo button")
+
+
+def open_overflow_menu_and_tap(text):
+    """open the three-dot menu of the toolbar and tap an entry"""
+    dismiss_system_dialogs()
+    more = next((n for n in nodes() if n["desc"] == "More options"), None)
+    if not more:
+        log("!! no overflow menu button")
+        return False
+    tap(more)
+    time.sleep(2)
+    shot("menu_open")
+    entry = find(nodes(), text=text)
+    if not entry:
+        log("!! menu entry not found: " + text)
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        return False
+    tap(entry)
+    return True
+
+
 def main():
     log("screen: " + adb("shell", "wm", "size").strip() + " / " + adb("shell", "wm", "density").strip())
     log("android: " + adb("shell", "getprop", "ro.build.version.release").strip()
@@ -186,6 +219,7 @@ def main():
     log("process alive: " + adb("shell", "pidof", PKG).strip())
 
     click("home_demo")
+    choose_demo_ecu()
     step("03_home_demo", wait=3)
 
     # dashboard and back
@@ -203,6 +237,10 @@ def main():
     # a list service and back
     click("home_tile_live_data")
     step("08_live_data", wait=4)
+    # the vehicle needs some time to answer: the list of valid sensors fills up
+    step("08b_live_data_later", wait=15)
+    if open_overflow_menu_and_tap("Show all sensors"):
+        step("08c_show_all_sensors", wait=3)
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     step("09_after_back_from_live_data", wait=3)
 
