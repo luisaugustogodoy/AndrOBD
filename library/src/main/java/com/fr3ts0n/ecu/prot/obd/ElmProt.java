@@ -75,7 +75,18 @@ public class ElmProt
 	 * preferred ELM protocol to be selected
 	 */
 	static private PROT preferredProtocol = PROT.ELM_PROT_AUTO;
-	
+
+	/**
+	 * number of consecutive "NO DATA" responses after which the protocol is
+	 * selected again
+	 */
+	static final int NODATA_PROTOCOL_RESET_THRESHOLD = 3;
+
+	/**
+	 * number of consecutive "NO DATA" responses without valid data in between
+	 */
+	private int consecutiveNoData = 0;
+
 	/**
 	 * list of identified ECU addresses
 	 */
@@ -847,8 +858,15 @@ public class ElmProt
 						}
 						// increase OBD timeout since we may expect answers too fast
 						mAdaptiveTiming.adapt(true);
-						// set to preferred protocol
-						pushCommand(CMD.SETPROT, preferredProtocol.ordinal());
+						// A single unanswered request (e.g. a PID the ECU does not
+						// support) must not restart the protocol: that made the status
+						// cycle through "No data / Connecting / Connected" all the time.
+						// Only if the ECU stays silent, set to preferred protocol again.
+						if (++consecutiveNoData >= NODATA_PROTOCOL_RESET_THRESHOLD)
+						{
+							consecutiveNoData = 0;
+							pushCommand(CMD.SETPROT, preferredProtocol.ordinal());
+						}
 						// NO break here since reaction is only quqeued
 					
 					case MODEL:
@@ -988,6 +1006,8 @@ public class ElmProt
 				
 				// we are connected ...
 				setStatus(STAT.CONNECTED);
+				// the ECU is answering again
+				consecutiveNoData = 0;
 
 				if( isValidIsoTelegram(buffer) )
 					// extract ISO content
