@@ -31,6 +31,8 @@ class VehicleMetricsTest
 	/** protocol with all dashboard items marked as never received */
 	private static ElmProt newProtocol()
 	{
+		// the unit system is global state which other tests leave behind (e.g. imperial)
+		EcuDataItem.cnvSystem = EcuDataItem.SYSTEM_METRIC;
 		ElmProt elm = new ElmProt();
 		elm.setService(ObdProt.OBD_SVC_DATA);
 		for (String mnemonic : MNEMONICS)
@@ -104,6 +106,32 @@ class VehicleMetricsTest
 
 		m.poll(now + VehicleMetrics.STALE_MS + 1000);
 		assertTrue(Double.isNaN(m.getRpm()), "adapter stopped answering -> value must not stay on screen");
+	}
+
+	/** a user who selected imperial units in the settings must still get correct dashboard values */
+	@Test
+	void imperialSettingStillGivesMetricValues()
+	{
+		ElmProt elm = newProtocol();
+		try
+		{
+			EcuDataItem.cnvSystem = EcuDataItem.SYSTEM_IMPERIAL;
+			elm.handleTelegram("410D3C".toCharArray());         // 60 km/h
+			elm.handleTelegram("41057F".toCharArray());         // 87 deg C
+			elm.handleTelegram("41100400".toCharArray());       // 10.24 g/s
+
+			VehicleMetrics m = newMetrics();
+			m.poll(System.currentTimeMillis());
+
+			// the imperial values are rounded, so allow a little tolerance
+			assertEquals(60.0, m.getSpeedKmh(), 0.05);
+			assertEquals(87.0, m.getCoolantC(), 0.1);
+			assertEquals(10.24, m.getMafGs(), 0.05);
+		}
+		finally
+		{
+			EcuDataItem.cnvSystem = EcuDataItem.SYSTEM_METRIC;
+		}
 	}
 
 	@Test
