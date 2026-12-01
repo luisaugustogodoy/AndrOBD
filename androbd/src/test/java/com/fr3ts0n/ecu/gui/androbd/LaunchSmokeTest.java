@@ -57,10 +57,28 @@ public class LaunchSmokeTest
 		return (Intent) shadow.getClass().getMethod("getNextStartedActivity").invoke(shadow);
 	}
 
+	/**
+	 * Grant the Bluetooth permissions the user gives on the first start. Without it the test
+	 * environment answers every permission request with "granted" but keeps reporting the
+	 * permission as missing, so the app would ask again endlessly (a test artefact, a real phone
+	 * does not behave like this).
+	 */
+	private static void grantBluetoothPermissions() throws Exception
+	{
+		Application app = ApplicationProvider.getApplicationContext();
+		Object shadow = Shadow.extract(app);
+		shadow.getClass().getMethod("grantPermissions", String[].class).invoke(
+			shadow,
+			(Object) new String[]{"android.permission.BLUETOOTH_SCAN",
+			                      "android.permission.BLUETOOTH_CONNECT",
+			                      "android.permission.ACCESS_FINE_LOCATION"});
+	}
+
 	/** the app must open on the home screen without crashing */
 	@Test
-	public void appStartsOnTheHomeScreen()
+	public void appStartsOnTheHomeScreen() throws Exception
 	{
+		grantBluetoothPermissions();
 		try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class))
 		{
 			scenario.onActivity(activity ->
@@ -77,12 +95,14 @@ public class LaunchSmokeTest
 	@Test
 	public void demoModeFeedsTheDashboard() throws Exception
 	{
-		EcuDataItem rpm = EcuDataItems.byMnemonic.get("engine_speed");
-		assertNotNull("engine_speed item", rpm);
-		rpm.lastUpdate_ms = 0;
-
+		grantBluetoothPermissions();
 		try (ActivityScenario<MainActivity> main = ActivityScenario.launch(MainActivity.class))
 		{
+			// the data items exist once the app has started
+			EcuDataItem rpm = EcuDataItems.byMnemonic.get("engine_speed");
+			assertNotNull("engine_speed item", rpm);
+			rpm.lastUpdate_ms = 0;
+
 			main.onActivity(a -> a.findViewById(R.id.home_demo).performClick());
 
 			// the demo vehicle runs in its own thread in real time
