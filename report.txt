@@ -1,0 +1,35 @@
+commit: fbc243b3d94c3e6e6b706fef449f172bb6c6bb54
+branch: test/prove-catches-crash
+result: failure
+
+Lint found 46 warnings (and 9 errors and 81 warnings filtered by baseline lint-baseline.xml)
+Lint found 2 warnings (and 5 errors and 16 warnings filtered by baseline lint-baseline.xml)
+LaunchSmokeTest > demoModeFeedsTheDashboard FAILED
+java.lang.NullPointerException: Cannot invoke "android.widget.ListView.setOnTouchListener(android.view.View$OnTouchListener)" because the return value of "com.fr3ts0n.ecu.gui.androbd.MainActivity.getListView()" is null
+at com.fr3ts0n.ecu.gui.androbd.MainActivity.setContentView(MainActivity.java:912)
+at com.fr3ts0n.ecu.gui.androbd.MainActivity.setContentView(MainActivity.java:905)
+at com.fr3ts0n.ecu.gui.androbd.MainActivity.showHomeScreen(MainActivity.java:2709)
+at com.fr3ts0n.ecu.gui.androbd.MainActivity.onCreate(MainActivity.java:664)
+at android.app.Activity.performCreate(Activity.java:8595)
+at android.app.Activity.performCreate(Activity.java:8573)
+at android.app.Instrumentation.callActivityOnCreate(Instrumentation.java:1456)
+at org.robolectric.android.internal.RoboMonitoringInstrumentation.callActivityOnCreate(RoboMonitoringInstrumentation.java:377)
+at org.robolectric.android.controller.ActivityController.lambda$create$0(ActivityController.java:136)
+at org.robolectric.shadows.ShadowPausedLooper.runPaused(ShadowPausedLooper.java:264)
+at org.robolectric.android.controller.ActivityController.create(ActivityController.java:134)
+at org.robolectric.android.controller.ActivityController.create(ActivityController.java:144)
+at org.robolectric.android.internal.RoboMonitoringInstrumentation.lambda$startActivitySyncInternal$0(RoboMonitoringInstrumentation.java:134)
+at org.robolectric.shadows.ShadowInstrumentation.runOnMainSyncNoIdle(ShadowInstrumentation.java:1183)
+at org.robolectric.android.internal.RoboMonitoringInstrumentation.startActivitySyncInternal(RoboMonitoringInstrumentation.java:125)
+at org.robolectric.android.internal.LocalActivityInvoker.startActivity(LocalActivityInvoker.java:38)
+at org.robolectric.android.internal.LocalActivityInvoker.startActivity(LocalActivityInvoker.java:43)
+at androidx.test.core.app.ActivityScenario.launchInternal(ActivityScenario.java:367)
+at androidx.test.core.app.ActivityScenario.launch(ActivityScenario.java:203)
+at com.fr3ts0n.ecu.gui.androbd.LaunchSmokeTest.demoModeFeedsTheDashboard(LaunchSmokeTest.java:101)
+LaunchSmokeTest > appStartsOnTheHomeScreen FAILED
+at com.fr3ts0n.ecu.gui.androbd.LaunchSmokeTest.appStartsOnTheHomeScreen(LaunchSmokeTest.java:84)
+> Task :androbd:testDebugUnitTest FAILED
+* What went wrong:
+Execution failed for task ':androbd:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/AndrOBD/AndrOBD/androbd/build/reports/tests/testDebugUnitTest/index.html
+BUILD FAILED in 2m 9s
