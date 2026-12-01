@@ -32,6 +32,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowLooper;
 
+import androidx.appcompat.app.ActionBar;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 
@@ -90,6 +91,46 @@ public class LaunchSmokeTest
 				assertNotNull("ELM state", activity.findViewById(R.id.home_elm_state));
 				assertNotNull("ECU state", activity.findViewById(R.id.home_ecu_state));
 			});
+		}
+	}
+
+	/** back from the dashboard: the home screen is shown again, and it agrees with the mode */
+	@Test
+	public void homeScreenIsRestoredAfterTheDashboard() throws Exception
+	{
+		grantBluetoothPermissions();
+		try (ActivityScenario<MainActivity> main = ActivityScenario.launch(MainActivity.class))
+		{
+			try
+			{
+				main.onActivity(a -> a.findViewById(R.id.home_demo).performClick());
+				main.onActivity(a -> a.findViewById(R.id.home_tile_dashboard).performClick());
+				// the back button after the dashboard leaves the live data view
+				main.onActivity(a -> a.onBackPressed());
+				main.onActivity(a ->
+				{
+					assertNotNull("home tiles are back", a.findViewById(R.id.home_tile_dashboard));
+					TextView elm = a.findViewById(R.id.home_elm_state);
+					TextView ecu = a.findViewById(R.id.home_ecu_state);
+					String demo = a.getString(R.string.home_state_demo);
+					assertEquals("ELM line", demo, elm.getText().toString());
+					assertEquals("ECU line", demo, ecu.getText().toString());
+
+					// the content must not start under the toolbar
+					View root = a.findViewById(R.id.home_root);
+					assertNotNull("home root", root);
+					int[] position = new int[2];
+					root.getLocationInWindow(position);
+					ActionBar bar = a.getSupportActionBar();
+					int barHeight = bar != null ? bar.getHeight() : 0;
+					assertTrue("home content starts at y=" + position[1] + " but the toolbar is "
+					           + barHeight + " high", position[1] >= barHeight);
+				});
+			}
+			finally
+			{
+				ElmProt.runDemo = false;
+			}
 		}
 	}
 

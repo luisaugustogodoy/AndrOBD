@@ -469,8 +469,13 @@ public class MainActivity extends PluginManager
                     case MESSAGE_OBD_STATE_CHANGED:
                         evt = (PropertyChangeEvent) msg.obj;
                         ElmProt.STAT state = (ElmProt.STAT) evt.getNewValue();
-                        /* Show ELM status only in ONLINE mode */
-                        if (getMode() != MODE.DEMO)
+                        /*
+                         * Show ELM status only in ONLINE mode with an established link. The ELM
+                         * protocol object lives longer than a connection, so a late event of the
+                         * demo or of a previous connection must not show "Connected: Reading..."
+                         * while the new connection is still being set up.
+                         */
+                        if (isAdapterLinkUp())
                         {
                             showElmState(state);
                         }
@@ -1653,6 +1658,9 @@ public class MainActivity extends PluginManager
             case 0x7EA:      return "SCM (11-bit CAN)";
             case 0x18DAF110: return "ECM (29-bit CAN)";
             case 0x18DAF121: return "TCM (29-bit CAN)";
+            // Honda Civic, as reported by the owner (not verified against a vehicle documentation)
+            case 0x18DAF111: return "ECM (Honda, 29-bit CAN)";
+            case 0x18DAF11D: return "TCM (Honda, 29-bit CAN)";
             case 0x10:       return "ECM (KW2000/ISO9141)";
             case 0x12:       return "TCM (KW2000/ISO9141)";
             default:         return "";
@@ -2730,6 +2738,16 @@ public class MainActivity extends PluginManager
     }
 
     /**
+     * @return true if the connection to the adapter is established (ONLINE mode)
+     */
+    private boolean isAdapterLinkUp()
+    {
+        return getMode() == MODE.ONLINE
+               && mCommService != null
+               && mCommService.getState() == CommService.STATE.CONNECTED;
+    }
+
+    /**
      * Open the tile dashboard from the home screen (needs a connection or the demo mode)
      */
     private void openTilesDashboard()
@@ -2737,6 +2755,12 @@ public class MainActivity extends PluginManager
         if (mode == MODE.OFFLINE)
         {
             Toast.makeText(this, R.string.home_connect_first, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (mode == MODE.ONLINE && !isAdapterLinkUp())
+        {
+            // started, but the adapter is not connected (yet)
+            Toast.makeText(this, R.string.home_wait_connected, Toast.LENGTH_SHORT).show();
             return;
         }
         // the dashboard reads live data

@@ -1180,6 +1180,9 @@ public class ElmProt
 				handleTelegram("7EA074100000000".toCharArray());
 				// test case for issue AndrOBD/#60
 				handleTelegram("18DAF110064100BE3EB811".toCharArray());
+				// the two ECUs of the Honda Civic (29 bit CAN): 18DAF111 and 18DAF11D
+				handleTelegram("18DAF111064100BE3EB811".toCharArray());
+				handleTelegram("18DAF11D064100BE3EB811".toCharArray());
 				// finally announce the PIDs of the simulated vehicle (MAF, lambda, voltage, ...)
 				for (String supported : DemoVehicle.SUPPORTED_PID_RESPONSES)
 				{
