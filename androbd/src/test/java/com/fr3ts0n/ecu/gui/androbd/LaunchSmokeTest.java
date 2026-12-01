@@ -1,0 +1,124 @@
+/*
+ * Added in the luisaugustogodoy/AndrOBD fork of AndrOBD.
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License as
+ * published by the Free Software Foundation; either version 2 of
+ * the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ */
+
+package com.fr3ts0n.ecu.gui.androbd;
+
+import android.app.Application;
+import android.content.Intent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import com.fr3ts0n.ecu.EcuDataItem;
+import com.fr3ts0n.ecu.EcuDataItems;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.core.app.ApplicationProvider;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+/**
+ * Starts the real app (real layouts, real activities) on the JVM and walks the first steps a
+ * user does. It catches crashes on start and layout/resource mistakes before an APK is built.
+ * It can not replace a test with the real adapter and car.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class LaunchSmokeTest
+{
+	/** the app must open on the home screen without crashing */
+	@Test
+	public void appStartsOnTheHomeScreen()
+	{
+		try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class))
+		{
+			scenario.onActivity(activity ->
+			{
+				assertNotNull("dashboard tile", activity.findViewById(R.id.home_tile_dashboard));
+				assertNotNull("demo button", activity.findViewById(R.id.home_demo));
+				assertNotNull("ELM state", activity.findViewById(R.id.home_elm_state));
+				assertNotNull("ECU state", activity.findViewById(R.id.home_ecu_state));
+			});
+		}
+	}
+
+	/** DEMO mode must feed the dashboard with values */
+	@Test
+	public void demoModeFeedsTheDashboard() throws Exception
+	{
+		EcuDataItem rpm = EcuDataItems.byMnemonic.get("engine_speed");
+		assertNotNull("engine_speed item", rpm);
+		rpm.lastUpdate_ms = 0;
+
+		try (ActivityScenario<MainActivity> main = ActivityScenario.launch(MainActivity.class))
+		{
+			main.onActivity(a -> a.findViewById(R.id.home_demo).performClick());
+
+			// the demo vehicle runs in its own thread in real time
+			long end = System.currentTimeMillis() + 60_000;
+			while (rpm.lastUpdate_ms == 0 && System.currentTimeMillis() < end)
+			{
+				Thread.sleep(250);
+				ShadowLooper.idleMainLooper();
+			}
+			assertTrue("the demo vehicle delivered no engine speed within 60 s", rpm.lastUpdate_ms > 0);
+
+			// the home tile opens the dashboard
+			main.onActivity(a -> a.findViewById(R.id.home_tile_dashboard).performClick());
+			Intent started = shadowOf((Application) ApplicationProvider.getApplicationContext())
+				.getNextStartedActivity();
+			assertNotNull("dashboard was not started", started);
+			assertEquals(TilesDashboardActivity.class.getName(),
+			             started.getComponent().getClassName());
+
+			// ... and it shows numbers
+			try (ActivityScenario<TilesDashboardActivity> dash =
+				     ActivityScenario.launch(TilesDashboardActivity.class))
+			{
+				ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS);
+				dash.onActivity(a ->
+				{
+					ViewGroup grid = a.findViewById(R.id.dash_grid);
+					assertNotNull("tile grid", grid);
+					int tiles = 0;
+					int withNumbers = 0;
+					for (int i = 0; i < grid.getChildCount(); i++)
+					{
+						View value = grid.getChildAt(i).findViewById(R.id.dash_tile_value);
+						if (value instanceof TextView)
+						{
+							tiles++;
+							if (((TextView) value).getText().toString().matches(".*\\d.*"))
+							{
+								withNumbers++;
+							}
+						}
+					}
+					assertTrue("no tiles on the dashboard", tiles > 0);
+					assertTrue("tiles show no values in demo mode (" + tiles + " tiles)",
+					           withNumbers > 0);
+				});
+			}
+		}
+	}
+}

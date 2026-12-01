@@ -37,7 +37,7 @@ jobs:
               if key.search(line):
                   keep.update(range(i, min(i + (4 if 'What went wrong' in line else 3 if 'error:' in line else 1), len(lines))))
           picked = [lines[i].strip() for i in sorted(keep)]
-          text = '\n'.join(picked[:120]) or '\n'.join(lines[-60:])
+          text = '\n'.join(picked[:220]) or '\n'.join(lines[-60:])
           text = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
           print('::error title=Gradle build failed::' + text[:30000])
           EOF
