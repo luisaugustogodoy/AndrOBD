@@ -1,0 +1,7 @@
+commit: 43a304a562b8a7dc487c7b0d18ec05039da04e93
+branch: test/launch-smoke
+result: success
+
+Lint found 46 warnings (and 9 errors and 81 warnings filtered by baseline lint-baseline.xml)
+Lint found 2 warnings (and 5 errors and 16 warnings filtered by baseline lint-baseline.xml)
+BUILD SUCCESSFUL in 3m 26s
