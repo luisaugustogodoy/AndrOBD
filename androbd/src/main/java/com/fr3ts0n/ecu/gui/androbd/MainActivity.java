@@ -172,6 +172,13 @@ public class MainActivity extends PluginManager
     private static final int REQUEST_BT_PERMISSIONS = 8;
     private static final int REQUEST_NOTIFICATIONS = 9;
     /**
+     * Android allows only ONE permission request at a time and answers any further one at once
+     * with an empty result ("cancelled"). Never start a second request while one is open.
+     */
+    private boolean permissionRequestPending = false;
+    /** the notification permission is asked for once per start only */
+    private boolean notificationPermissionAsked = false;
+    /**
      * app exit parameters
      */
     private static final int EXIT_TIMEOUT = 2500;
@@ -685,14 +692,67 @@ public class MainActivity extends PluginManager
             CommService.medium = CommService.MEDIUM.USB;
         }
 
-        // Request POST_NOTIFICATIONS permission on API 33+
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
-            }
-        }
-
+        // (the notification permission is requested by initSelectedMode, together with the
+        //  Bluetooth permissions: two separate requests in a row cancel each other)
         initSelectedMode();
+    }
+
+    /**
+     * Start a permission request, unless one is still open.
+     *
+     * @return true if the request was started
+     */
+    private boolean requestPermissionsOnce(java.util.List<String> permissions, int requestCode)
+    {
+        if (permissionRequestPending || permissions.isEmpty())
+        {
+            return false;
+        }
+        permissionRequestPending = true;
+        ActivityCompat.requestPermissions(this, permissions.toArray(new String[0]), requestCode);
+        return true;
+    }
+
+    /**
+     * Add the notification permission (API 33+) to a request, once per start
+     */
+    private void addNotificationPermission(java.util.List<String> permissions)
+    {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && !notificationPermissionAsked
+            && ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+               != PackageManager.PERMISSION_GRANTED)
+        {
+            notificationPermissionAsked = true;
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+    }
+
+    /**
+     * Ask for the notification permission on its own (modes which need no Bluetooth permission)
+     */
+    private void requestNotificationPermissionIfNeeded()
+    {
+        ArrayList<String> permissions = new ArrayList<>();
+        addNotificationPermission(permissions);
+        requestPermissionsOnce(permissions, REQUEST_NOTIFICATIONS);
+    }
+
+    /**
+     * Check the permissions which are needed for Bluetooth / BLE the way they really are now,
+     * not the way a permission dialog answered
+     */
+    private boolean hasBluetoothPermissions()
+    {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        {
+            return ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN)
+                   == PackageManager.PERMISSION_GRANTED
+                   && ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                      == PackageManager.PERMISSION_GRANTED;
+        }
+        return ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+               == PackageManager.PERMISSION_GRANTED;
     }
 
     /**
@@ -705,6 +765,7 @@ public class MainActivity extends PluginManager
             switch (CommService.medium) {
                 case DEMO:
                     setMode(MODE.DEMO);
+                    requestNotificationPermissionIfNeeded();
                     break;
 
                 case BLE:
@@ -733,7 +794,10 @@ public class MainActivity extends PluginManager
                         }
                     }
                     if (!missingPermissions.isEmpty()) {
-                        ActivityCompat.requestPermissions(this, missingPermissions.toArray(new String[0]), REQUEST_BT_PERMISSIONS);
+                        // one single request for everything: a second request right after the
+                        // first one is cancelled by Android
+                        addNotificationPermission(missingPermissions);
+                        requestPermissionsOnce(missingPermissions, REQUEST_BT_PERMISSIONS);
                         return;
                     }
 
@@ -767,6 +831,7 @@ public class MainActivity extends PluginManager
                 case USB:
                 case NETWORK:
                     setMode(MODE.ONLINE);
+                    requestNotificationPermissionIfNeeded();
                     break;
             }
         }
@@ -795,16 +860,26 @@ public class MainActivity extends PluginManager
                                            @androidx.annotation.NonNull int[] grantResults)
     {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQUEST_BT_PERMISSIONS) {
-            boolean allGranted = true;
-            for (int result : grantResults) {
-                if (result != PackageManager.PERMISSION_GRANTED) {
-                    allGranted = false;
-                    break;
-                }
-            }
-            if (allGranted) {
+        permissionRequestPending = false;
+
+        // an empty result means the request was cancelled (e.g. interrupted by another one).
+        // It is no answer: asking again from here made the start loop endlessly.
+        if (grantResults.length == 0)
+        {
+            log.warning("permission request " + requestCode + " was cancelled");
+            return;
+        }
+
+        if (requestCode == REQUEST_BT_PERMISSIONS)
+        {
+            // decide by the real permission state, not only by the answer
+            if (hasBluetoothPermissions())
+            {
                 initSelectedMode();
+            }
+            else
+            {
+                Toast.makeText(this, R.string.permission_bluetooth_denied, Toast.LENGTH_LONG).show();
             }
         }
     }

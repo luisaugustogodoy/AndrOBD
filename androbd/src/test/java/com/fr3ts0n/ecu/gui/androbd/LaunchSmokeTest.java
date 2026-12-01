@@ -61,10 +61,8 @@ public class LaunchSmokeTest
 	}
 
 	/**
-	 * Grant the Bluetooth permissions the user gives on the first start. Without it the test
-	 * environment answers every permission request with "granted" but keeps reporting the
-	 * permission as missing, so the app would ask again endlessly (a test artefact, a real phone
-	 * does not behave like this).
+	 * Grant the Bluetooth permissions the user gives on the first start, for the tests which are
+	 * about something else than the permission dialogs (see the tests at the end for those).
 	 */
 	private static void grantBluetoothPermissions() throws Exception
 	{
@@ -203,6 +201,43 @@ public class LaunchSmokeTest
 				// stop the demo thread
 				ElmProt.runDemo = false;
 			}
+		}
+	}
+
+	/**
+	 * First start on a phone: no Bluetooth permission yet. The app must show the home screen and
+	 * ask for the permissions ONCE. It looped endlessly before (the system answers a second,
+	 * overlapping permission request with an empty result, and the app asked again), which froze
+	 * the start until Android killed the app.
+	 */
+	@Test
+	public void appStartsWithoutBluetoothPermissionsAndDoesNotLoop() throws Exception
+	{
+		try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class))
+		{
+			scenario.onActivity(activity ->
+			{
+				assertNotNull("dashboard tile", activity.findViewById(R.id.home_tile_dashboard));
+				assertNotNull("ELM state", activity.findViewById(R.id.home_elm_state));
+			});
+		}
+	}
+
+	/**
+	 * A cancelled permission request (empty result, e.g. interrupted by another request) is no
+	 * answer: the app must neither crash nor ask again from there.
+	 */
+	@Test
+	public void cancelledPermissionRequestIsIgnored() throws Exception
+	{
+		try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class))
+		{
+			scenario.onActivity(activity ->
+			{
+				// request code 8 = Bluetooth permissions
+				activity.onRequestPermissionsResult(8, new String[0], new int[0]);
+				assertNotNull("dashboard tile", activity.findViewById(R.id.home_tile_dashboard));
+			});
 		}
 	}
 }
