@@ -419,7 +419,13 @@ public class SettingsActivity extends AppCompatActivity
 			// set enries and keys
 			pref.setEntries(titles);
 			pref.setEntryValues(keys);
-			pref.setDefaultValue(titles[0]);
+			// ELM327 adapters are mostly Bluetooth: use it as default medium
+			final int defaultMedium = CommService.MEDIUM.BLUETOOTH.ordinal();
+			pref.setDefaultValue(keys[defaultMedium]);
+			if (pref.getValue() == null)
+			{
+				pref.setValueIndex(defaultMedium);
+			}
 			// show current selection
 			pref.setSummary(pref.getEntry());
 		}

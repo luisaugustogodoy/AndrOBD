@@ -8,6 +8,7 @@
     <string name="copied_to_clipboard">Copied to clipboard</string>
     <string name="title_connecting">Connecting…</string>
     <string name="title_connected_to">Connected %s</string>
+    <string name="status_connected_reading">Connected: Reading…</string>
     <string name="logo">Logo</string>
     <string name="back_again_to_exit">Press back again to close this app</string>
     <!-- menu  -->

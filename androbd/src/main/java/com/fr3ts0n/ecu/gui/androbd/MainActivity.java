@@ -301,6 +301,40 @@ public class MainActivity extends PluginManager
      */
     private MODE mode = MODE.OFFLINE;
     /**
+     * Time [ms] a transient ELM state (no data, re-initialisation, ...) may last
+     * before it is shown to the user, once vehicle data has been received
+     */
+    private static final long ELM_STATE_GRACE_MS = 8000;
+    /**
+     * true once valid vehicle data was received in the current connection
+     */
+    private boolean elmDataSeen = false;
+    /**
+     * true while a persistent ELM problem is shown instead of the calm status
+     */
+    private boolean elmProblemShown = false;
+    /**
+     * last ELM state waiting for the grace time to expire (null = no timer running)
+     */
+    private ElmProt.STAT pendingElmState = null;
+    /**
+     * Shows the pending ELM state if it persisted for the whole grace time
+     */
+    private final Runnable showPendingElmState = new Runnable()
+    {
+        @Override
+        public void run()
+        {
+            ElmProt.STAT state = pendingElmState;
+            pendingElmState = null;
+            if (state != null && getMode() != MODE.DEMO)
+            {
+                elmProblemShown = true;
+                setStatus(getElmStateName(state));
+            }
+        }
+    };
+    /**
      * Handle message requests using modern Handler implementation
      * Compatible with both old and new Android versions
      */
@@ -413,8 +447,7 @@ public class MainActivity extends PluginManager
                         /* Show ELM status only in ONLINE mode */
                         if (getMode() != MODE.DEMO)
                         {
-                            setStatus(getResources().getStringArray(R.array.elmcomm_states)[state
-                                    .ordinal()]);
+                            showElmState(state);
                         }
                         // if last selection shall be restored ...
                         if (istRestoreWanted(PRESELECT.LAST_SERVICE))
@@ -1223,7 +1256,8 @@ public class MainActivity extends PluginManager
         {
             CommService.medium =
                     CommService.MEDIUM.values()[
-                            getPrefsInt(SettingsActivity.KEY_COMM_MEDIUM, 0)];
+                            getPrefsInt(SettingsActivity.KEY_COMM_MEDIUM,
+                                    CommService.MEDIUM.BLUETOOTH.ordinal())];
         }
 
         // enable/disable ELM adaptive timing
@@ -2553,6 +2587,7 @@ public class MainActivity extends PluginManager
     private void onConnect()
     {
         stopDemoService();
+        resetElmStatusTracking();
 
         mode = MODE.ONLINE;
         // Menu visibility will be handled by updateMenuVisibility() call in setMode
@@ -2569,8 +2604,67 @@ public class MainActivity extends PluginManager
      */
     private void onDisconnect()
     {
+        resetElmStatusTracking();
         // handle further initialisations
         setMode(MODE.OFFLINE);
+    }
+
+    /**
+     * Forget everything known about the ELM status of the previous connection
+     */
+    private void resetElmStatusTracking()
+    {
+        mHandler.removeCallbacks(showPendingElmState);
+        pendingElmState = null;
+        elmDataSeen = false;
+        elmProblemShown = false;
+    }
+
+    /**
+     * Get display name of an ELM protocol state
+     *
+     * @param state ELM protocol state
+     * @return state name as shown to the user
+     */
+    private String getElmStateName(ElmProt.STAT state)
+    {
+        return getResources().getStringArray(R.array.elmcomm_states)[state.ordinal()];
+    }
+
+    /**
+     * Show the ELM protocol state to the user.
+     * <p>
+     * During start-up every state is shown. Once vehicle data has been received,
+     * the status stays on "Connected: Reading..." and short-lived states, like
+     * a re-initialisation of the protocol, are only shown if they persist for
+     * longer than {@link #ELM_STATE_GRACE_MS}.
+     *
+     * @param state new ELM protocol state
+     */
+    private void showElmState(ElmProt.STAT state)
+    {
+        if (state == ElmProt.STAT.CONNECTED)
+        {
+            // valid data received: cancel any waiting state
+            mHandler.removeCallbacks(showPendingElmState);
+            pendingElmState = null;
+            elmDataSeen = true;
+            elmProblemShown = false;
+            setStatus(R.string.status_connected_reading);
+        } else if (!elmDataSeen || elmProblemShown)
+        {
+            // start-up phase, or a problem is already shown: follow the real state
+            setStatus(getElmStateName(state));
+        } else
+        {
+            // data was flowing: keep calm status, show state only if it persists
+            boolean timerRunning = pendingElmState != null;
+            pendingElmState = state;
+            if (!timerRunning)
+            {
+                mHandler.postDelayed(showPendingElmState, ELM_STATE_GRACE_MS);
+            }
+        }
     }
 
     /**
