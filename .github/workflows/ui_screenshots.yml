@@ -8,13 +8,13 @@ on:
     paths:
       - 'androbd/src/main/**'
       - '.github/workflows/ui_screenshots.yml'
-      - '.github/scripts/ui_screens.py'
+      - '.github/scripts/**'
   workflow_dispatch:
 
 jobs:
   screens:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     permissions:
       contents: write
 
