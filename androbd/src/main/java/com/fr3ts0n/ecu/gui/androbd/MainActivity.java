@@ -54,8 +54,10 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
+import android.widget.Button;
 import android.widget.ListView;
 import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 
@@ -318,6 +320,22 @@ public class MainActivity extends PluginManager
      */
     private ElmProt.STAT pendingElmState = null;
     /**
+     * ELM state as shown in the "ECU connection" line of the home screen
+     */
+    private ElmProt.STAT ecuDisplayState = ElmProt.STAT.UNDEFINED;
+    /**
+     * Home screen: "ELM connection" state text (null if home screen is not shown)
+     */
+    private TextView homeElmState = null;
+    /**
+     * Home screen: "ECU connection" state text
+     */
+    private TextView homeEcuState = null;
+    /**
+     * Home screen: start/stop button
+     */
+    private Button homeConnectionToggle = null;
+    /**
      * Shows the pending ELM state if it persisted for the whole grace time
      */
     private final Runnable showPendingElmState = new Runnable()
@@ -330,7 +348,9 @@ public class MainActivity extends PluginManager
             if (state != null && getMode() != MODE.DEMO)
             {
                 elmProblemShown = true;
+                ecuDisplayState = state;
                 setStatus(getElmStateName(state));
+                updateHomePanel();
             }
         }
     };
@@ -370,6 +390,7 @@ public class MainActivity extends PluginManager
                                 onDisconnect();
                                 break;
                         }
+                        updateHomePanel();
                         break;
 
                     case MESSAGE_FILE_WRITTEN:
@@ -633,8 +654,8 @@ public class MainActivity extends PluginManager
         setAutoHider(prefs.getBoolean(PREF_AUTOHIDE, false));
 
         // set content view
-        setContentView(R.layout.startup_layout);
-        
+        showHomeScreen();
+
         // Ensure menus are properly created and visible
         invalidateOptionsMenu();
 
@@ -2065,6 +2086,7 @@ public class MainActivity extends PluginManager
 
             // Update menu visibility after mode change
             updateMenuVisibility();
+            updateHomePanel();
         }
     }
 
@@ -2455,7 +2477,7 @@ public class MainActivity extends PluginManager
                 break;
 
             case ObdProt.OBD_SVC_NONE:
-                setContentView(R.layout.startup_layout);
+                showHomeScreen();
                 // intentionally no break to initialize adapter
             case ObdProt.OBD_SVC_VEH_INFO:
                 currDataAdapter = mVidAdapter;
@@ -2618,6 +2640,7 @@ public class MainActivity extends PluginManager
         pendingElmState = null;
         elmDataSeen = false;
         elmProblemShown = false;
+        ecuDisplayState = ElmProt.STAT.UNDEFINED;
     }
 
     /**
@@ -2650,10 +2673,12 @@ public class MainActivity extends PluginManager
             pendingElmState = null;
             elmDataSeen = true;
             elmProblemShown = false;
+            ecuDisplayState = state;
             setStatus(R.string.status_connected_reading);
         } else if (!elmDataSeen || elmProblemShown)
         {
             // start-up phase, or a problem is already shown: follow the real state
+            ecuDisplayState = state;
             setStatus(getElmStateName(state));
         } else
         {
@@ -2665,6 +2690,141 @@ public class MainActivity extends PluginManager
                 mHandler.postDelayed(showPendingElmState, ELM_STATE_GRACE_MS);
             }
         }
+        updateHomePanel();
+    }
+
+    /**
+     * Show the home screen: tiles for the main functions and a panel with
+     * the state of the adapter (ELM) and vehicle (ECU) connection
+     */
+    private void showHomeScreen()
+    {
+        setContentView(R.layout.home_screen);
+
+        findViewById(R.id.home_tile_dashboard).setOnClickListener(v ->
+                openObdService(ObdProt.OBD_SVC_DATA,
+                        R.string.home_select_sensors, R.string.home_dashboard_hint));
+        findViewById(R.id.home_tile_live_data).setOnClickListener(v ->
+                openObdService(ObdProt.OBD_SVC_DATA,
+                        R.string.home_select_sensors, R.string.home_live_data_hint));
+        findViewById(R.id.home_tile_all_sensors).setOnClickListener(v ->
+                openObdService(ObdProt.OBD_SVC_DATA, R.string.home_all_sensors, 0));
+        findViewById(R.id.home_tile_trouble_codes).setOnClickListener(v ->
+                openObdService(ObdProt.OBD_SVC_READ_CODES, R.string.home_trouble_codes, 0));
+        findViewById(R.id.home_tile_settings).setOnClickListener(v ->
+                startActivityForResult(new Intent(this, SettingsActivity.class),
+                        REQUEST_SETTINGS));
+
+        homeElmState = findViewById(R.id.home_elm_state);
+        homeEcuState = findViewById(R.id.home_ecu_state);
+        homeConnectionToggle = findViewById(R.id.home_connection_toggle);
+        homeConnectionToggle.setOnClickListener(v -> toggleConnection());
+        updateHomePanel();
+    }
+
+    /**
+     * Open an OBD service from the home screen (needs a connection)
+     *
+     * @param service  OBD service to be opened
+     * @param titleRes title to be shown for the service
+     * @param hintRes  optional hint to be shown (0 for none)
+     */
+    private void openObdService(int service, int titleRes, int hintRes)
+    {
+        if (mode == MODE.OFFLINE)
+        {
+            Toast.makeText(this, R.string.home_connect_first, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        setObdService(service, getString(titleRes));
+        if (hintRes != 0)
+        {
+            Toast.makeText(this, hintRes, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /**
+     * Start or stop the connection to the vehicle (button of the home screen)
+     */
+    private void toggleConnection()
+    {
+        if (mode == MODE.OFFLINE)
+        {
+            setMode(MODE.ONLINE);
+        } else
+        {
+            // same as menu item "disconnect"
+            if (mCommService != null)
+            {
+                mCommService.stop();
+            }
+            setMode(MODE.OFFLINE);
+        }
+    }
+
+    /**
+     * Get the state of the vehicle (ECU) connection as text
+     *
+     * @return text for the "ECU connection" line of the home screen
+     */
+    private String getEcuStateText()
+    {
+        switch (ecuDisplayState)
+        {
+            case CONNECTED:
+                return getString(R.string.home_state_connected);
+
+            case UNDEFINED:
+            case INITIALIZING:
+            case INITIALIZED:
+            case ECU_DETECT:
+            case ECU_DETECTED:
+            case CONNECTING:
+                return getString(R.string.home_state_connecting);
+
+            default:
+                return getElmStateName(ecuDisplayState);
+        }
+    }
+
+    /**
+     * Update the connection panel of the home screen (if it is shown)
+     */
+    private void updateHomePanel()
+    {
+        if (homeElmState == null || !homeElmState.isAttachedToWindow())
+        {
+            return;
+        }
+
+        String elmText;
+        String ecuText;
+        if (mode == MODE.DEMO)
+        {
+            elmText = getString(R.string.home_state_demo);
+            ecuText = elmText;
+        } else if (mode == MODE.ONLINE)
+        {
+            CommService.STATE linkState =
+                    mCommService != null ? mCommService.getState() : CommService.STATE.OFFLINE;
+            if (linkState == CommService.STATE.CONNECTED)
+            {
+                elmText = getString(R.string.home_state_connected);
+                ecuText = getEcuStateText();
+            } else
+            {
+                elmText = getString(R.string.home_state_connecting);
+                ecuText = getString(R.string.home_state_disconnected);
+            }
+        } else
+        {
+            elmText = getString(R.string.home_state_disconnected);
+            ecuText = elmText;
+        }
+
+        homeElmState.setText(elmText);
+        homeEcuState.setText(ecuText);
+        homeConnectionToggle.setText(mode == MODE.OFFLINE ? R.string.home_start : R.string.home_stop);
     }
 
     /**

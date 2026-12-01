@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen: tiles for the main functions and the connection state panel -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="8dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/home_tile_dashboard"
+                    style="@style/HomeTile">
+
+                    <ImageView
+                        style="@style/HomeTileIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_speedometer" />
+
+                    <TextView
+                        style="@style/HomeTileLabel"
+                        android:text="@string/home_dashboard" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/home_tile_live_data"
+                    style="@style/HomeTile">
+
+                    <ImageView
+                        style="@style/HomeTileIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_chart" />
+
+                    <TextView
+                        style="@style/HomeTileLabel"
+                        android:text="@string/home_live_data" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/home_tile_all_sensors"
+                    style="@style/HomeTile">
+
+                    <ImageView
+                        style="@style/HomeTileIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_visibility" />
+
+                    <TextView
+                        style="@style/HomeTileLabel"
+                        android:text="@string/home_all_sensors" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/home_tile_trouble_codes"
+                    style="@style/HomeTile">
+
+                    <ImageView
+                        style="@style/HomeTileIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_build" />
+
+                    <TextView
+                        style="@style/HomeTileLabel"
+                        android:text="@string/home_trouble_codes" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/home_tile_settings"
+                    style="@style/HomeTile">
+
+                    <ImageView
+                        style="@style/HomeTileIcon"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_settings" />
+
+                    <TextView
+                        style="@style/HomeTileLabel"
+                        android:text="@string/home_settings" />
+                </LinearLayout>
+
+                <!-- keeps the third column of the grid empty -->
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="112dp"
+                    android:layout_margin="4dp"
+                    android:layout_weight="1"
+                    android:importantForAccessibility="no"
+                    android:visibility="invisible" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- connection state panel -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#26808080"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/home_elm_connection"
+                android:textColor="?android:attr/textColorPrimary" />
+
+            <TextView
+                android:id="@+id/home_elm_state"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/home_ecu_connection"
+                android:textColor="?android:attr/textColorPrimary" />
+
+            <TextView
+                android:id="@+id/home_ecu_state"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/home_connection_toggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/home_start" />
+    </LinearLayout>
+</LinearLayout>
