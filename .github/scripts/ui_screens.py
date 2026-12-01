@@ -109,13 +109,38 @@ def describe(step):
     return all_nodes
 
 
+def dismiss_system_dialogs():
+    """
+    The emulator of the CI is slow: Android shows "<app> isn't responding" for apps which are
+    only slow (e.g. the launcher). Press "Wait" so that the dialog does not cover the app. A
+    dialog about AndrOBD itself is logged, it would be a real problem of the app.
+
+    :return: True if a dialog was closed
+    """
+    all_nodes = nodes()
+    wait = find(all_nodes, view_id="aerr_wait")
+    if not wait:
+        return False
+    title = " / ".join(n["text"] for n in all_nodes if n["text"].endswith("isn't responding")
+                       or n["text"].endswith("keeps stopping"))
+    log("!! system dialog: %s" % (title or "?"))
+    shot("system_dialog_%d" % int(time.time()))
+    tap(wait)
+    time.sleep(2)
+    return True
+
+
 def step(name, wait=2.0):
     time.sleep(wait)
+    for _ in range(3):
+        if not dismiss_system_dialogs():
+            break
     shot(name)
     return describe(name)
 
 
 def click(view_id, text=None):
+    dismiss_system_dialogs()
     n = find(nodes(), view_id=view_id, text=text)
     if not n:
         log("!! view not found: " + (view_id or text))
@@ -125,7 +150,9 @@ def click(view_id, text=None):
 
 
 def allow_permission_dialogs():
-    for i in range(5):
+    for i in range(8):
+        if dismiss_system_dialogs():
+            continue
         all_nodes = nodes()
         n = (find(all_nodes, view_id="permission_allow_button")
              or find(all_nodes, view_id="permission_allow_foreground_only_button")
@@ -146,6 +173,10 @@ def main():
             for f in fs if f.endswith(".apk")]
     log("apk: " + str(apks))
     log(adb("install", "-r", apks[0]).strip())
+
+    # let the system settle after the boot, the first apps start slowly
+    time.sleep(30)
+    dismiss_system_dialogs()
 
     # first start: NO permission granted yet
     adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
