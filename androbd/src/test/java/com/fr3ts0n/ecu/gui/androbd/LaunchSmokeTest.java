@@ -22,6 +22,8 @@ import android.widget.TextView;
 
 import com.fr3ts0n.ecu.EcuDataItem;
 import com.fr3ts0n.ecu.EcuDataItems;
+import com.fr3ts0n.ecu.prot.obd.ElmProt;
+import com.fr3ts0n.ecu.prot.obd.ObdProt;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -103,51 +105,62 @@ public class LaunchSmokeTest
 			assertNotNull("engine_speed item", rpm);
 			rpm.lastUpdate_ms = 0;
 
+			// like the user: start the demo, then open the dashboard (this selects the live data
+			// service, without it the demo vehicle sends no values)
 			main.onActivity(a -> a.findViewById(R.id.home_demo).performClick());
-
-			// the demo vehicle runs in its own thread in real time
-			long end = System.currentTimeMillis() + 60_000;
-			while (rpm.lastUpdate_ms == 0 && System.currentTimeMillis() < end)
-			{
-				Thread.sleep(250);
-				ShadowLooper.idleMainLooper();
-			}
-			assertTrue("the demo vehicle delivered no engine speed within 60 s", rpm.lastUpdate_ms > 0);
-
-			// the home tile opens the dashboard
 			main.onActivity(a -> a.findViewById(R.id.home_tile_dashboard).performClick());
 			Intent started = nextStartedActivity();
 			assertNotNull("dashboard was not started", started);
 			assertEquals(TilesDashboardActivity.class.getName(),
 			             started.getComponent().getClassName());
 
-			// ... and it shows numbers
-			try (ActivityScenario<TilesDashboardActivity> dash =
-				     ActivityScenario.launch(TilesDashboardActivity.class))
+			try
 			{
-				ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS);
-				dash.onActivity(a ->
+				// the demo vehicle runs in its own thread in real time
+				long end = System.currentTimeMillis() + 60_000;
+				while (rpm.lastUpdate_ms == 0 && System.currentTimeMillis() < end)
 				{
-					ViewGroup grid = a.findViewById(R.id.dash_grid);
-					assertNotNull("tile grid", grid);
-					int tiles = 0;
-					int withNumbers = 0;
-					for (int i = 0; i < grid.getChildCount(); i++)
+					Thread.sleep(250);
+					ShadowLooper.idleMainLooper();
+				}
+				assertTrue("the demo vehicle delivered no engine speed within 60 s (elm status="
+				           + CommService.elm.getStatus() + ", runDemo=" + ElmProt.runDemo
+				           + ", PIDs known=" + ObdProt.PidPvs.size() + ")",
+				           rpm.lastUpdate_ms > 0);
+
+				// ... and the dashboard shows numbers
+				try (ActivityScenario<TilesDashboardActivity> dash =
+					     ActivityScenario.launch(TilesDashboardActivity.class))
+				{
+					ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS);
+					dash.onActivity(a ->
 					{
-						View value = grid.getChildAt(i).findViewById(R.id.dash_tile_value);
-						if (value instanceof TextView)
+						ViewGroup grid = a.findViewById(R.id.dash_grid);
+						assertNotNull("tile grid", grid);
+						int tiles = 0;
+						int withNumbers = 0;
+						for (int i = 0; i < grid.getChildCount(); i++)
 						{
-							tiles++;
-							if (((TextView) value).getText().toString().matches(".*\\d.*"))
+							View value = grid.getChildAt(i).findViewById(R.id.dash_tile_value);
+							if (value instanceof TextView)
 							{
-								withNumbers++;
+								tiles++;
+								if (((TextView) value).getText().toString().matches(".*\\d.*"))
+								{
+									withNumbers++;
+								}
 							}
 						}
-					}
-					assertTrue("no tiles on the dashboard", tiles > 0);
-					assertTrue("tiles show no values in demo mode (" + tiles + " tiles)",
-					           withNumbers > 0);
-				});
+						assertTrue("no tiles on the dashboard", tiles > 0);
+						assertTrue("tiles show no values in demo mode (" + tiles + " tiles)",
+						           withNumbers > 0);
+					});
+				}
+			}
+			finally
+			{
+				// stop the demo thread
+				ElmProt.runDemo = false;
 			}
 		}
 	}

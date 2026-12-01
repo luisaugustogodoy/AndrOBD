@@ -140,8 +140,14 @@ class ObdItemAdapter extends ArrayAdapter<Object>
     Collection getPreferredItems(PvList pvs)
     {
         // filter PVs with preference selections
-        Set<String> pidsToShow = prefs.getStringSet(SettingsActivity.KEY_DATA_ITEMS,
-                                                    (Set<String>) pvs.keySet());
+        Set<String> pidsToShow = prefs.getStringSet(SettingsActivity.KEY_DATA_ITEMS, null);
+        if (pidsToShow == null)
+        {
+            // nothing selected in the settings -> show everything. The keys of the PV list are
+            // not strings (PIDs), so they must not be handled as such: restarting the activity
+            // (e.g. after changing the theme) while data is present crashed with a ClassCastException
+            return new HashSet<Object>(pvs.values());
+        }
         return getMatchingItems(pvs, pidsToShow);
     }
 
