@@ -8,4 +8,5 @@
 **/.vscode
 **/*.iml
 *~
-local.properties
+local.properties__pycache__/
+*.pyc

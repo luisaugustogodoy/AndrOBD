@@ -39,34 +39,17 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Install emulator and system image
-        run: |
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" > /dev/null
-          echo no | avdmanager create avd -n ci -k "system-images;android-35;google_apis;x86_64" -d pixel_8 --force
-
+      # the action creates the virtual phone, boots it and runs the script
       - name: Run the app in the emulator
-        run: |
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          mkdir -p /tmp/screens
-          nohup emulator -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 4096 > /tmp/emulator.log 2>&1 &
-          timeout 600 adb wait-for-device
-          for i in $(seq 1 120); do
-            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then break; fi
-            sleep 5
-          done
-          echo "booted after about $((i * 5)) s"
-          adb shell input keyevent 82
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-          # same navigation bar as the phone of the user (3 buttons)
-          adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton || true
-          sleep 5
-          python3 .github/scripts/ui_screens.py /tmp/screens
-          adb emu kill || true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_8
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back none
+          script: bash .github/scripts/run_screens.sh /tmp/screens
 
       - name: Publish screenshots to a branch
         if: always() && github.event_name == 'push'
@@ -78,7 +61,6 @@ jobs:
             echo "branch: ${GITHUB_REF_NAME}"
             echo "result: ${{ job.status }}"
           } > /tmp/screens/run.txt
-          tail -n 200 /tmp/emulator.log > /tmp/screens/emulator-tail.log || true
           cd /tmp/screens
           git init -q
           git checkout -q -b screens
