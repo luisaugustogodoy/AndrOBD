@@ -1145,7 +1145,12 @@ public class ElmProt
 	
 	// switch to exit the demo thread
 	public static boolean runDemo;
-	
+
+	/** simulated vehicle which provides coherent data for the demo mode */
+	private final DemoVehicle demoVehicle = new DemoVehicle();
+	/** start time of the demo (for the simulated vehicle) */
+	private long demoStartMs;
+
 	/**
 	 * run threaded loop to simulate incoming telegrams
 	 */
@@ -1154,7 +1159,8 @@ public class ElmProt
 		int value = 0;
 		Integer pid;
 		runDemo = true;
-		
+		demoStartMs = System.currentTimeMillis();
+
 		log.info("ELM DEMO thread started");
 		while (runDemo)
 		{
@@ -1174,6 +1180,11 @@ public class ElmProt
 				handleTelegram("7EA074100000000".toCharArray());
 				// test case for issue AndrOBD/#60
 				handleTelegram("18DAF110064100BE3EB811".toCharArray());
+				// finally announce the PIDs of the simulated vehicle (MAF, lambda, voltage, ...)
+				for (String supported : DemoVehicle.SUPPORTED_PID_RESPONSES)
+				{
+					handleTelegram(("41" + supported).toCharArray());
+				}
 				setStatus(STAT.ECU_DETECTED);
 				
 				while (runDemo)
@@ -1213,13 +1224,30 @@ public class ElmProt
 							pid = getNextSupportedPid();
 							if (pid != 0)
 							{
-								value++;
-								value &= 0xFF;
-								// format new data message and handle it as new reception
-								handleTelegram(String.format(
-									service == OBD_SVC_DATA ? "4%X%02X%02X%02X%02X%02X"
-									                        : "4%X%02X00%02X%02X%02X%02X",
-									service, pid, value, value, value, value).toCharArray());
+								// key parameters come from the simulated vehicle ...
+								byte[] simData = (service == OBD_SVC_DATA)
+									? demoVehicle.getPidData(pid, System.currentTimeMillis() - demoStartMs)
+									: null;
+								if (simData != null)
+								{
+									StringBuilder msg = new StringBuilder(String.format("4%X%02X", service, pid));
+									for (byte b : simData)
+									{
+										msg.append(String.format("%02X", b & 0xFF));
+									}
+									handleTelegram(msg.toString().toCharArray());
+								}
+								else
+								{
+									// ... all other parameters keep the generic saw-tooth pattern
+									value++;
+									value &= 0xFF;
+									// format new data message and handle it as new reception
+									handleTelegram(String.format(
+										service == OBD_SVC_DATA ? "4%X%02X%02X%02X%02X%02X"
+										                        : "4%X%02X00%02X%02X%02X%02X",
+										service, pid, value, value, value, value).toCharArray());
+								}
 							}
 							else
 							{

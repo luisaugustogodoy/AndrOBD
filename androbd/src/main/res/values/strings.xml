@@ -23,6 +23,7 @@
     <string name="home_ecu_connection">ECU connection</string>
     <string name="home_start">Start</string>
     <string name="home_stop">Stop</string>
+    <string name="home_demo">Demo</string>
     <string name="home_state_connected">Connected</string>
     <string name="home_state_connecting">Connecting…</string>
     <string name="home_state_disconnected">Disconnected</string>

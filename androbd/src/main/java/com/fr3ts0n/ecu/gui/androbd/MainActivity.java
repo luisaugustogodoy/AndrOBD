@@ -336,6 +336,10 @@ public class MainActivity extends PluginManager
      */
     private Button homeConnectionToggle = null;
     /**
+     * Home screen: demo button
+     */
+    private Button homeDemo = null;
+    /**
      * Shows the pending ELM state if it persisted for the whole grace time
      */
     private final Runnable showPendingElmState = new Runnable()
@@ -2719,6 +2723,8 @@ public class MainActivity extends PluginManager
         homeEcuState = findViewById(R.id.home_ecu_state);
         homeConnectionToggle = findViewById(R.id.home_connection_toggle);
         homeConnectionToggle.setOnClickListener(v -> toggleConnection());
+        homeDemo = findViewById(R.id.home_demo);
+        homeDemo.setOnClickListener(v -> setMode(MODE.DEMO));
         updateHomePanel();
     }
 
@@ -2825,6 +2831,8 @@ public class MainActivity extends PluginManager
         homeElmState.setText(elmText);
         homeEcuState.setText(ecuText);
         homeConnectionToggle.setText(mode == MODE.OFFLINE ? R.string.home_start : R.string.home_stop);
+        // demo can only be started while offline
+        homeDemo.setVisibility(mode == MODE.OFFLINE ? View.VISIBLE : View.GONE);
     }
 
     /**
