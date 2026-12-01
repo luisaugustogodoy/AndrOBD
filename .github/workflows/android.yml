@@ -17,4 +17,27 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
       - name: Build with Gradle
-        run: ./gradlew build
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew build --continue 2>&1 | tee build.log
+
+      # The raw log is only visible when signed in to GitHub. Copy the relevant lines into an
+      # annotation of the run, which is readable without signing in.
+      - name: Report Gradle errors as annotation
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import re
+          lines = open('build.log', errors='replace').read().splitlines()
+          key = re.compile(r'error:|FAILED|What went wrong|Lint found|First failure|'
+                           r'Execution failed|AAPT|Caused by|\.java:\d+|\.xml:\d+|Error:')
+          keep = set()
+          for i, line in enumerate(lines):
+              if key.search(line):
+                  keep.update(range(i, min(i + 4 if 'What went wrong' in line else i + 1, len(lines))))
+          picked = [lines[i].strip() for i in sorted(keep)]
+          text = '\n'.join(picked[:120]) or '\n'.join(lines[-60:])
+          text = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          print('::error title=Gradle build failed::' + text[:30000])
+          EOF
