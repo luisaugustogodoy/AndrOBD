@@ -31,11 +31,12 @@ jobs:
           import re
           lines = open('build.log', errors='replace').read().splitlines()
           key = re.compile(r'error:|FAILED|What went wrong|Lint found|First failure|'
-                           r'Execution failed|AAPT|Caused by|\.java:\d+|\.xml:\d+|Error:')
+                           r'Execution failed|AAPT|Caused by|\.java:\d+|\.xml:\d+|Error:|'
+                           r'Could not')
           keep = set()
           for i, line in enumerate(lines):
               if key.search(line):
-                  keep.update(range(i, min(i + (4 if 'What went wrong' in line else 3 if 'error:' in line else 1), len(lines))))
+                  keep.update(range(i, min(i + (4 if 'What went wrong' in line else 3 if 'error:' in line else 6 if 'Could not' in line else 1), len(lines))))
           picked = [lines[i].strip() for i in sorted(keep)]
           text = '\n'.join(picked[:220]) or '\n'.join(lines[-60:])
           text = text.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')

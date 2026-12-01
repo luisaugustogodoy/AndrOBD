@@ -27,6 +27,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowLooper;
 
 import androidx.test.core.app.ActivityScenario;
@@ -35,7 +36,6 @@ import androidx.test.core.app.ApplicationProvider;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-import static org.robolectric.Shadows.shadowOf;
 
 /**
  * Starts the real app (real layouts, real activities) on the JVM and walks the first steps a
@@ -46,6 +46,17 @@ import static org.robolectric.Shadows.shadowOf;
 @Config(sdk = 34)
 public class LaunchSmokeTest
 {
+	/**
+	 * Intent of the activity started last. Reflection on purpose: calling Shadows.shadowOf() for
+	 * the application does not compile against the API 37 android.jar (missing FingerprintManager).
+	 */
+	private static Intent nextStartedActivity() throws Exception
+	{
+		Application app = ApplicationProvider.getApplicationContext();
+		Object shadow = Shadow.extract(app);
+		return (Intent) shadow.getClass().getMethod("getNextStartedActivity").invoke(shadow);
+	}
+
 	/** the app must open on the home screen without crashing */
 	@Test
 	public void appStartsOnTheHomeScreen()
@@ -85,8 +96,7 @@ public class LaunchSmokeTest
 
 			// the home tile opens the dashboard
 			main.onActivity(a -> a.findViewById(R.id.home_tile_dashboard).performClick());
-			Intent started = shadowOf((Application) ApplicationProvider.getApplicationContext())
-				.getNextStartedActivity();
+			Intent started = nextStartedActivity();
 			assertNotNull("dashboard was not started", started);
 			assertEquals(TilesDashboardActivity.class.getName(),
 			             started.getComponent().getClassName());
