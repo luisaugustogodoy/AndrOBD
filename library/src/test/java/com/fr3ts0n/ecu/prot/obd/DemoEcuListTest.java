@@ -42,6 +42,7 @@ class DemoEcuListTest
 		});
 
 		Thread demo = new Thread(elm);
+		demo.setDaemon(true);
 		demo.start();
 		try
 		{
@@ -53,8 +54,16 @@ class DemoEcuListTest
 		}
 		finally
 		{
+			// stop the demo thread and wait until it is gone: it works on static protocol state
+			// which other tests rely on
 			ElmProt.runDemo = false;
+			demo.interrupt();
+			demo.join(10_000);
+			// the demo leaves queued commands and PID lists in static fields: clear them,
+			// otherwise they leak into the tests which run afterwards in the same JVM
+			elm.reset();
 		}
+		assertTrue(!demo.isAlive(), "the demo thread did not stop");
 
 		Set<Integer> addresses = found.get();
 		assertTrue(addresses != null, "the demo reported no ECU addresses");
