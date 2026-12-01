@@ -45,7 +45,7 @@ public class SensorListTest
 		prefs.edit().clear().commit();
 		EcuDataItem.cnvSystem = EcuDataItem.SYSTEM_METRIC;
 		rpm = EcuDataItems.byMnemonic.get("engine_speed");
-		coolant = EcuDataItems.byMnemonic.get("coolant_temperature");
+		coolant = EcuDataItems.byMnemonic.get("engine_coolant_temperature");
 		assertTrue("test needs both sensors", rpm != null && coolant != null);
 		rpm.lastUpdate_ms = 0;
 		coolant.lastUpdate_ms = 0;
@@ -59,8 +59,8 @@ public class SensorListTest
 	@After
 	public void tearDown()
 	{
-		rpm.lastUpdate_ms = 0;
-		coolant.lastUpdate_ms = 0;
+		if (rpm != null) rpm.lastUpdate_ms = 0;
+		if (coolant != null) coolant.lastUpdate_ms = 0;
 		new ElmProt().reset();
 		prefs.edit().clear().commit();
 	}
