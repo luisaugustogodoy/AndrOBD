@@ -993,6 +993,13 @@ public class MainActivity extends PluginManager
     @Override
     public void setContentView(View view)
     {
+        /*
+         * The system must not pad any view of the content: that is done below, measured on the
+         * screen. Without this the first content got the padding of the system AND ours (the
+         * home screen was pushed down at the first start), while content which is set later
+         * got none of the system (tiles under the toolbar).
+         */
+        ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> WindowInsetsCompat.CONSUMED);
         super.setContentView(view);
         getListView().setOnTouchListener(toolbarAutoHider);
         keepContentInsideSystemBars();
