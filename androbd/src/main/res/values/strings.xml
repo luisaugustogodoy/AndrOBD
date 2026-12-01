@@ -16,7 +16,6 @@
     <string name="home_trouble_codes">Trouble codes</string>
     <string name="home_settings">Settings</string>
     <string name="home_select_sensors">Select sensors</string>
-    <string name="home_dashboard_hint">Long-press a sensor, select the ones you want, then tap the dashboard icon.</string>
     <string name="home_live_data_hint">Long-press a sensor, select the ones you want, then tap the chart icon.</string>
     <string name="home_connect_first">Press Start to connect first</string>
     <string name="home_elm_connection">ELM connection</string>
@@ -28,6 +27,66 @@
     <string name="home_state_connecting">Connecting…</string>
     <string name="home_state_disconnected">Disconnected</string>
     <string name="home_state_demo">Demo</string>
+
+    <!-- tile dashboard -->
+    <string name="dash_choose_values">Choose values</string>
+    <string name="dash_choose_title">Values on the dashboard</string>
+    <string name="dash_reset_trip">Reset trip</string>
+    <string name="dash_trip_reset_done">Trip reset</string>
+    <string name="dash_waiting">Waiting for data. Is the ignition on and the connection started?</string>
+    <string name="dash_battery_alert_resting">Battery low: %1$.1f V with the engine off. Charge or replace the battery.</string>
+    <string name="dash_battery_alert_charging">Charging voltage low: %1$.1f V with the engine running. Check alternator, belt and battery.</string>
+    <string name="dash_instant_consumption">Instant consumption</string>
+    <string name="dash_avg_consumption">Average consumption</string>
+    <string name="dash_fuel_rate">Fuel flow</string>
+    <string name="dash_air_fuel_ratio">A/F ratio</string>
+    <string name="dash_lambda">Lambda</string>
+    <string name="dash_coolant">Coolant temperature</string>
+    <string name="dash_battery">Battery voltage</string>
+    <string name="dash_rpm">Engine speed</string>
+    <string name="dash_speed">Vehicle speed</string>
+    <string name="dash_load">Engine load</string>
+    <string name="dash_throttle">Throttle position</string>
+    <string name="dash_map">Manifold pressure</string>
+    <string name="dash_maf">Air flow (MAF)</string>
+    <string name="dash_iat">Intake air temperature</string>
+    <string name="dash_trip_distance">Trip distance</string>
+    <string name="dash_trip_fuel">Trip fuel</string>
+    <string name="dash_sub_no_data">no data</string>
+    <string name="dash_sub_maf">from MAF sensor</string>
+    <string name="dash_sub_map">estimated from manifold pressure</string>
+    <string name="dash_sub_lambda_assumed">lambda not reported, 1.0 assumed</string>
+    <string name="dash_sub_fuel_cut">fuel cut-off</string>
+    <string name="dash_sub_trip">%1$.1f km, %2$.2f L</string>
+    <string name="dash_sub_afr">gasoline scale, 14.7 = lambda 1</string>
+    <string name="dash_sub_lambda">lambda %1$.3f</string>
+    <string name="dash_sub_rich">rich</string>
+    <string name="dash_sub_lean">lean</string>
+    <string name="dash_sub_stoich">balanced</string>
+    <string name="dash_sub_engine_off">engine off</string>
+    <string name="dash_sub_cranking">starting</string>
+    <string name="dash_sub_running">engine running</string>
+    <string name="dash_sub_alert">ALERT</string>
+
+    <!-- settings: dashboard, fuel and battery -->
+    <string name="dashboard_settings">Dashboard, fuel and battery</string>
+    <string name="dashboard_settings_description">Ethanol share, engine data, consumption correction and battery limits</string>
+    <string name="dash_cat_fuel">Fuel and consumption</string>
+    <string name="dash_cat_battery">Battery</string>
+    <string name="dash_set_ethanol">Ethanol share of the fuel, percent</string>
+    <string name="dash_set_ethanol_desc">0 to 100. Brazilian pump gasoline already contains ethanol, flex cars can run on any mix. Used for the consumption calculation.</string>
+    <string name="dash_set_displacement">Engine displacement, litres</string>
+    <string name="dash_set_displacement_desc">Only used if the car has no MAF sensor</string>
+    <string name="dash_set_ve">Volumetric efficiency, percent</string>
+    <string name="dash_set_ve_desc">Only used if the car has no MAF sensor. Typical 75 to 90</string>
+    <string name="dash_set_calibration">Consumption correction, percent</string>
+    <string name="dash_set_calibration_desc">100 means no correction. After filling the tank: 100 x real litres / litres shown on the Trip fuel tile</string>
+    <string name="dash_set_batt_resting">Battery alert with engine off, volts</string>
+    <string name="dash_set_batt_resting_desc">Alert if the voltage stays below this value with the engine stopped</string>
+    <string name="dash_set_batt_charging">Battery alert with engine running, volts</string>
+    <string name="dash_set_batt_charging_desc">Alert if the voltage stays below this value with the engine running (alternator not charging)</string>
+    <string name="dash_set_batt_offset">Voltage correction, volts</string>
+    <string name="dash_set_batt_offset_desc">Added to every reading, e.g. -0.2 if the adapter reads too high</string>
     <string name="logo">Logo</string>
     <string name="back_again_to_exit">Press back again to close this app</string>
     <!-- menu  -->

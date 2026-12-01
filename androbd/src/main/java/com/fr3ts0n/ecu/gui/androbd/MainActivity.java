@@ -2705,9 +2705,7 @@ public class MainActivity extends PluginManager
     {
         setContentView(R.layout.home_screen);
 
-        findViewById(R.id.home_tile_dashboard).setOnClickListener(v ->
-                openObdService(ObdProt.OBD_SVC_DATA,
-                        R.string.home_select_sensors, R.string.home_dashboard_hint));
+        findViewById(R.id.home_tile_dashboard).setOnClickListener(v -> openTilesDashboard());
         findViewById(R.id.home_tile_live_data).setOnClickListener(v ->
                 openObdService(ObdProt.OBD_SVC_DATA,
                         R.string.home_select_sensors, R.string.home_live_data_hint));
@@ -2726,6 +2724,21 @@ public class MainActivity extends PluginManager
         homeDemo = findViewById(R.id.home_demo);
         homeDemo.setOnClickListener(v -> setMode(MODE.DEMO));
         updateHomePanel();
+    }
+
+    /**
+     * Open the tile dashboard from the home screen (needs a connection or the demo mode)
+     */
+    private void openTilesDashboard()
+    {
+        if (mode == MODE.OFFLINE)
+        {
+            Toast.makeText(this, R.string.home_connect_first, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // the dashboard reads live data
+        setObdService(ObdProt.OBD_SVC_DATA, getString(R.string.home_dashboard));
+        startActivity(new Intent(this, TilesDashboardActivity.class));
     }
 
     /**

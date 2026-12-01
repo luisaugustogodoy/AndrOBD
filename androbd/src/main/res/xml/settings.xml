@@ -260,6 +260,77 @@
     </PreferenceScreen>
 
     <PreferenceScreen
+        android:key="screen_dashboard_settings"
+        android:icon="@drawable/ic_speedometer"
+        android:summary="@string/dashboard_settings_description"
+        android:title="@string/dashboard_settings"
+        >
+        <PreferenceCategory
+            android:title="@string/dash_cat_fuel"
+            >
+            <EditTextPreference
+                android:defaultValue="27"
+                android:inputType="numberDecimal"
+                android:key="dash_ethanol_percent"
+                android:summary="@string/dash_set_ethanol_desc"
+                android:title="@string/dash_set_ethanol"
+                />
+
+            <EditTextPreference
+                android:defaultValue="100"
+                android:inputType="numberDecimal"
+                android:key="dash_calibration_percent"
+                android:summary="@string/dash_set_calibration_desc"
+                android:title="@string/dash_set_calibration"
+                />
+
+            <EditTextPreference
+                android:defaultValue="1.8"
+                android:inputType="numberDecimal"
+                android:key="dash_displacement_l"
+                android:summary="@string/dash_set_displacement_desc"
+                android:title="@string/dash_set_displacement"
+                />
+
+            <EditTextPreference
+                android:defaultValue="80"
+                android:inputType="numberDecimal"
+                android:key="dash_volumetric_efficiency"
+                android:summary="@string/dash_set_ve_desc"
+                android:title="@string/dash_set_ve"
+                />
+        </PreferenceCategory>
+
+        <PreferenceCategory
+            android:title="@string/dash_cat_battery"
+            >
+            <EditTextPreference
+                android:defaultValue="12.0"
+                android:inputType="numberDecimal"
+                android:key="dash_batt_low_resting"
+                android:summary="@string/dash_set_batt_resting_desc"
+                android:title="@string/dash_set_batt_resting"
+                />
+
+            <EditTextPreference
+                android:defaultValue="13.0"
+                android:inputType="numberDecimal"
+                android:key="dash_batt_low_charging"
+                android:summary="@string/dash_set_batt_charging_desc"
+                android:title="@string/dash_set_batt_charging"
+                />
+
+            <EditTextPreference
+                android:defaultValue="0.0"
+                android:inputType="numberDecimal"
+                android:key="dash_batt_offset"
+                android:summary="@string/dash_set_batt_offset_desc"
+                android:title="@string/dash_set_batt_offset"
+                />
+        </PreferenceCategory>
+    </PreferenceScreen>
+
+    <PreferenceScreen
         android:key="screen_development_options"
         android:icon="@drawable/ic_build"
         android:summary="@string/dev_opt_description"
