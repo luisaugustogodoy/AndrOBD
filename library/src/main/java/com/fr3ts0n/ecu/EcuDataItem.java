@@ -122,6 +122,7 @@ public class EcuDataItem
 		label = labelText;
 		mnemonic = _mnemonic;
 		pv = new EcuDataPv();
+		pv.setOwner(this);
 
 		// initialize new PID with current data
 		pv.put(EcuDataPv.FID_PID, Integer.valueOf(pid));
@@ -332,6 +333,63 @@ public class EcuDataItem
 		return updatePeriod_ms;
 	}
 
+	/**
+	 * Does this item deliver a usable value? It must have been answered by the vehicle, must not
+	 * be disabled by repeated conversion errors and must show a real value (see
+	 * {@link #isUsableValue(Object, Object, Object)}).
+	 *
+	 * @return true if the item can be shown as a valid sensor
+	 */
+	public boolean hasValidValue()
+	{
+		if (lastUpdate_ms == 0 || currErrorCount >= MAX_ERROR_COUNT)
+		{
+			return false;
+		}
+		return isUsableValue(pv.get(EcuDataPv.FID_VALUE),
+		                     pv.get(EcuDataPv.FID_MIN),
+		                     pv.get(EcuDataPv.FID_MAX));
+	}
+
+	/**
+	 * Is a value usable for display?
+	 * - numbers must be finite and inside the physical limits (with a small tolerance)
+	 * - text must not be empty and not "n/a" (failed conversion)
+	 *
+	 * @param value value of the sensor
+	 * @param min   lowest physical value, or null
+	 * @param max   highest physical value, or null
+	 * @return true if the value is usable
+	 */
+	public static boolean isUsableValue(Object value, Object min, Object max)
+	{
+		if (value == null)
+		{
+			return false;
+		}
+		if (value instanceof Number)
+		{
+			double number = ((Number) value).doubleValue();
+			if (Double.isNaN(number) || Double.isInfinite(number))
+			{
+				return false;
+			}
+			if (min instanceof Number && max instanceof Number)
+			{
+				double low = ((Number) min).doubleValue();
+				double high = ((Number) max).doubleValue();
+				if (high > low)
+				{
+					double tolerance = (high - low) * 0.01;
+					return number >= low - tolerance && number <= high + tolerance;
+				}
+			}
+			return true;
+		}
+		String text = value.toString().trim();
+		return !text.isEmpty() && !"n/a".equalsIgnoreCase(text);
+	}
+
 	@Override
 	public Object clone()
 	{
@@ -340,6 +398,7 @@ public class EcuDataItem
 		{
 			result = (EcuDataItem) super.clone();
 			result.pv = (EcuDataPv) pv.clone();
+			result.pv.setOwner(result);
 		} catch (CloneNotSupportedException ex)
 		{
 			ex.printStackTrace();

@@ -66,6 +66,30 @@ public class EcuDataPv extends IndexedProcessVar
 		this.setKeyAttribute(FIELDS[0]);
 	}
 
+	/** the data item which fills this PV (null if it is not filled by a data item) */
+	private transient EcuDataItem owner = null;
+
+	void setOwner(EcuDataItem item)
+	{
+		owner = item;
+	}
+
+	/**
+	 * Is this a sensor which delivers a usable value? A sensor is valid if the vehicle really
+	 * answered, the conversion did not fail repeatedly and the value is a number within the
+	 * physical limits of the item (or a text which is not "n/a").
+	 *
+	 * @return true if the value can be shown
+	 */
+	public boolean hasValidValue()
+	{
+		if (owner != null)
+		{
+			return owner.hasValidValue();
+		}
+		return EcuDataItem.isUsableValue(get(FID_VALUE), get(FID_MIN), get(FID_MAX));
+	}
+
 	public String[] getFields()
 	{
 		return (FIELDS);

@@ -43,8 +43,10 @@ import org.achartengine.model.XYSeries;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Set;
 
 /**
@@ -82,6 +84,12 @@ class ObdItemAdapter extends ArrayAdapter<Object>
     static boolean allowDataUpdates = true;
     private final transient SharedPreferences prefs;
 
+    /** preference: show all sensors (default: only the sensors which deliver a valid value) */
+    public static final String KEY_SHOW_ALL_SENSORS = "show_all_sensors";
+
+    /** the list shows only selected positions (see filterPositions), do not rebuild it */
+    private boolean selectionFilterActive = false;
+
 
     public ObdItemAdapter(Context context, int resource, PvList pvs)
     {
@@ -101,8 +109,9 @@ class ObdItemAdapter extends ArrayAdapter<Object>
     public synchronized void setPvList(PvList pvs)
     {
         this.pvs = pvs;
+        selectionFilterActive = false;
         // get set to be displayed (filtered with preferences */
-        Collection<Object> filtered = getPreferredItems(pvs);
+        Collection<Object> filtered = getShownItems(pvs);
         // make it a sorted array
         Object[] pidPvs = filtered.toArray();
         Arrays.sort(pidPvs, pidSorter);
@@ -130,6 +139,94 @@ class ObdItemAdapter extends ArrayAdapter<Object>
             return result;
         }
     };
+
+    /**
+     * Only the sensors with a valid value are listed, unless the user wants to see all of them.
+     * Applies to the list of the live data only, not to the other lists based on this adapter.
+     */
+    private boolean listsValidSensorsOnly()
+    {
+        return getClass() == ObdItemAdapter.class
+               && !prefs.getBoolean(KEY_SHOW_ALL_SENSORS, false);
+    }
+
+    /**
+     * @return the items which are shown: selected in the settings and, unless all sensors are
+     *         wanted, delivering a valid value
+     */
+    @SuppressWarnings("unchecked")
+    private Collection<Object> getShownItems(PvList pvs)
+    {
+        Collection<Object> items = getPreferredItems(pvs);
+        if (listsValidSensorsOnly())
+        {
+            items = validOnly(items);
+        }
+        return items;
+    }
+
+    /**
+     * @return the sensors of the collection which deliver a valid value
+     */
+    private static Collection<Object> validOnly(Collection<?> items)
+    {
+        ArrayList<Object> valid = new ArrayList<>();
+        for (Object item : items)
+        {
+            if (!(item instanceof EcuDataPv) || ((EcuDataPv) item).hasValidValue())
+            {
+                valid.add(item);
+            }
+        }
+        return valid;
+    }
+
+    /**
+     * Update the list after sensors got their first valid value (or lost it): only changes the
+     * list if the set of shown sensors is a different one.
+     *
+     * @return true if the list was rebuilt
+     */
+    public synchronized boolean refreshShownSensors()
+    {
+        if (pvs == null || selectionFilterActive || getClass() != ObdItemAdapter.class)
+        {
+            return false;
+        }
+        // compare by identity: the content of a PV changes all the time
+        Set<Object> shown = Collections.newSetFromMap(new IdentityHashMap<>());
+        shown.addAll(getShownItems(pvs));
+        Set<Object> all = Collections.newSetFromMap(new IdentityHashMap<>());
+        all.addAll(pvs.values());
+        Set<Object> current = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (int i = 0; i < getCount(); i++)
+        {
+            Object item = getItem(i);
+            // items of plugins are not part of the PV list
+            if (all.contains(item))
+            {
+                current.add(item);
+            }
+        }
+        if (shown.size() == current.size() && shown.containsAll(current))
+        {
+            return false;
+        }
+        setPvList(pvs);
+        return true;
+    }
+
+    /** @return true if the list shows nothing at all */
+    public boolean isEmptyList()
+    {
+        return getCount() == 0;
+    }
+
+    /** @return true if only valid sensors are listed (the user did not ask for all) */
+    public boolean isValidOnlyMode()
+    {
+        return listsValidSensorsOnly();
+    }
 
     /**
      * get set of data items filtered with set of preferred items to be displayed
@@ -172,6 +269,7 @@ class ObdItemAdapter extends ArrayAdapter<Object>
 
     void filterPositions(int[] positions)
     {
+        selectionFilterActive = true;
         ArrayList<EcuDataPv> filtered = new ArrayList<>();
         for(int pos : positions)
         {
@@ -350,7 +448,7 @@ class ObdItemAdapter extends ArrayAdapter<Object>
             case PvChangeEvent.PV_ADDED:
                 PvList pvList = (PvList)event.getSource();
                 clear();
-                addAll(pvList.values());
+                addAll(listsValidSensorsOnly() ? validOnly(pvList.values()) : pvList.values());
                 break;
 
             case PvChangeEvent.PV_DELETED:

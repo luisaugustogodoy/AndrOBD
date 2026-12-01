@@ -51,6 +51,9 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.Window;
+import android.view.ViewGroup;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.ViewCompat;
 import android.view.WindowManager;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
@@ -171,6 +174,7 @@ public class MainActivity extends PluginManager
     private static final int REQUEST_GRAPH_DISPLAY_DONE = 7;
     private static final int REQUEST_BT_PERMISSIONS = 8;
     private static final int REQUEST_NOTIFICATIONS = 9;
+    private static final int REQUEST_DASHBOARD = 10;
     /**
      * Android allows only ONE permission request at a time and answers any further one at once
      * with an empty result ("cancelled"). Never start a second request while one is open.
@@ -469,6 +473,7 @@ public class MainActivity extends PluginManager
                         break;
 
                     case MESSAGE_UPDATE_VIEW:
+                        refreshSensorList();
                         getListView().invalidateViews();
                         break;
 
@@ -990,6 +995,87 @@ public class MainActivity extends PluginManager
     {
         super.setContentView(view);
         getListView().setOnTouchListener(toolbarAutoHider);
+        keepContentInsideSystemBars();
+    }
+
+    /** the content frame of the window, once the layout listener for the system bars is set up */
+    private ViewGroup insetFixedFrame = null;
+
+    /**
+     * From Android 15 on, apps are drawn edge-to-edge: the content may start under the toolbar and
+     * end under the navigation bar, so that e.g. the first row of tiles or the Stop button of the
+     * home screen were not reachable. Where the content really is on the screen depends on the
+     * device and on the Android version, so measure it after every layout and pad the content
+     * view as far as needed.
+     */
+    private void keepContentInsideSystemBars()
+    {
+        if (insetFixedFrame != null)
+        {
+            return;
+        }
+        View frame = findViewById(android.R.id.content);
+        if (!(frame instanceof ViewGroup))
+        {
+            return;
+        }
+        insetFixedFrame = (ViewGroup) frame;
+        insetFixedFrame.getViewTreeObserver().addOnGlobalLayoutListener(this::padContentInsideSystemBars);
+    }
+
+    private void padContentInsideSystemBars()
+    {
+        if (insetFixedFrame == null || insetFixedFrame.getChildCount() == 0)
+        {
+            return;
+        }
+        View content = insetFixedFrame.getChildAt(0);
+        // our own padding only, the system must not set it again
+        content.setFitsSystemWindows(false);
+
+        int[] position = new int[2];
+        content.getLocationOnScreen(position);
+        int contentTop = position[1];
+        int contentBottom = position[1] + content.getHeight();
+
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(content);
+        int barsMask = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
+        int insetTop = insets != null ? insets.getInsets(barsMask).top : 0;
+        int insetBottom = insets != null ? insets.getInsets(barsMask).bottom : 0;
+
+        // upper limit: below the toolbar, if it is shown (and not an overlay on purpose)
+        boolean overlay = prefs.getBoolean(PREF_AUTOHIDE, false) && prefs.getBoolean(PREF_OVERLAY, false);
+        int limitTop = contentTop;
+        if (!overlay)
+        {
+            View toolbar = findViewById(androidx.appcompat.R.id.action_bar_container);
+            androidx.appcompat.app.ActionBar actionBar = getSupportActionBar();
+            if (toolbar != null && actionBar != null && actionBar.isShowing()
+                && toolbar.getVisibility() == View.VISIBLE)
+            {
+                int[] toolbarPosition = new int[2];
+                toolbar.getLocationOnScreen(toolbarPosition);
+                limitTop = toolbarPosition[1] + toolbar.getHeight();
+            } else
+            {
+                limitTop = insetTop;
+            }
+        }
+
+        // lower limit: above the navigation bar
+        View decor = getWindow().getDecorView();
+        int[] decorPosition = new int[2];
+        decor.getLocationOnScreen(decorPosition);
+        int limitBottom = decorPosition[1] + decor.getHeight() - insetBottom;
+
+        int paddingTop = Math.max(0, limitTop - contentTop);
+        int paddingBottom = Math.max(0, contentBottom - limitBottom);
+        if (content.getPaddingTop() != paddingTop || content.getPaddingBottom() != paddingBottom)
+        {
+            log.fine("content padding top " + paddingTop + ", bottom " + paddingBottom);
+            content.setPadding(content.getPaddingLeft(), paddingTop,
+                               content.getPaddingRight(), paddingBottom);
+        }
     }
 
     /**
@@ -1086,6 +1172,15 @@ public class MainActivity extends PluginManager
                 boolean currentlyDark = (getResources().getConfiguration().uiMode
                         & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
                 prefs.edit().putString(THEME_MODE, currentlyDark ? "light" : "dark").apply();
+                return true;
+            }
+
+            // all sensors or only the ones with valid values
+            if(id == R.id.show_all_sensors) {
+                boolean showAll = !item.isChecked();
+                item.setChecked(showAll);
+                prefs.edit().putBoolean(ObdItemAdapter.KEY_SHOW_ALL_SENSORS, showAll).apply();
+                reloadSensorList();
                 return true;
             }
 
@@ -1308,6 +1403,11 @@ public class MainActivity extends PluginManager
                     Uri uri = data.getData();
                     loadDataFromUri(uri);
                 }
+                break;
+
+            // tile dashboard closed: back to the home screen
+            case REQUEST_DASHBOARD:
+                setObdService(ObdProt.OBD_SVC_NONE, null);
                 break;
 
             // settings finished
@@ -1944,6 +2044,7 @@ public class MainActivity extends PluginManager
     private void updateMenuVisibility()
     {
         if (menu == null) return;
+        updateSensorMenu();
         
         switch (mode)
         {
@@ -1968,6 +2069,70 @@ public class MainActivity extends PluginManager
             default:
                 // Default visibility for other modes
                 break;
+        }
+    }
+
+    /**
+     * Menu entry "Show all sensors": only in the list of the live data, checked as saved
+     */
+    private void updateSensorMenu()
+    {
+        if (menu == null) return;
+        MenuItem sensors = menu.findItem(R.id.show_all_sensors);
+        if (sensors != null)
+        {
+            sensors.setVisible(obdService == ObdProt.OBD_SVC_DATA);
+            sensors.setChecked(prefs.getBoolean(ObdItemAdapter.KEY_SHOW_ALL_SENSORS, false));
+        }
+    }
+
+    /** the hint for an empty sensor list was shown already (once for every opening of the list) */
+    private boolean sensorHintShown = false;
+    /** time when the list of the live data was opened */
+    private long sensorListOpened_ms = 0;
+    /** the vehicle needs some time to answer: only after this time an empty list gets a hint */
+    private static final long SENSOR_HINT_DELAY_MS = 10_000;
+
+    /**
+     * Sensors which got their first valid value appear in the list, sensors which lost it go.
+     * Called regularly while the list of the live data is shown.
+     */
+    private void refreshSensorList()
+    {
+        if (currDataAdapter != mPidAdapter || obdService != ObdProt.OBD_SVC_DATA)
+        {
+            return;
+        }
+        // do not change the list while the user selects sensors
+        if (getListView().getCheckedItemCount() > 0)
+        {
+            return;
+        }
+        if (mPidAdapter.refreshShownSensors())
+        {
+            // append plugin measurements to data list
+            mPidAdapter.addAll(mPluginPvs.values());
+        }
+        // an empty list looks like a defect: tell why it is empty
+        if (!sensorHintShown && mPidAdapter.isEmptyList() && mPidAdapter.isValidOnlyMode()
+            && getMode() != MODE.OFFLINE
+            && System.currentTimeMillis() - sensorListOpened_ms > SENSOR_HINT_DELAY_MS)
+        {
+            sensorHintShown = true;
+            Toast.makeText(this, R.string.sensors_waiting, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /**
+     * Build the list of the live data again (after "Show all sensors" was changed)
+     */
+    private void reloadSensorList()
+    {
+        if (currDataAdapter == mPidAdapter && obdService == ObdProt.OBD_SVC_DATA)
+        {
+            mPidAdapter.setPvList(ObdProt.PidPvs);
+            // append plugin measurements to data list
+            mPidAdapter.addAll(mPluginPvs.values());
         }
     }
 
@@ -2511,6 +2676,9 @@ public class MainActivity extends PluginManager
         // remember this as current OBD service
         obdService = newObdService;
         ignoreNrcs = false;
+        sensorHintShown = false;
+        sensorListOpened_ms = System.currentTimeMillis();
+        updateSensorMenu();
 
         // set list view
         setContentView(mListView);
@@ -2840,7 +3008,9 @@ public class MainActivity extends PluginManager
         }
         // the dashboard reads live data
         setObdService(ObdProt.OBD_SVC_DATA, getString(R.string.home_dashboard));
-        startActivity(new Intent(this, TilesDashboardActivity.class));
+        // with a result: when the dashboard is closed, the home screen is shown at once
+        // (not the list of the live data service which is selected behind the dashboard)
+        startActivityForResult(new Intent(this, TilesDashboardActivity.class), REQUEST_DASHBOARD);
     }
 
     /**

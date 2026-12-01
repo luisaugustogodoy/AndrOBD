@@ -20,6 +20,8 @@
     <string name="home_connect_first">Press Start to connect first</string>
     <string name="home_wait_connected">Wait until the adapter is connected</string>
     <string name="permission_bluetooth_denied">Bluetooth permission is needed to connect to the adapter</string>
+    <string name="show_all_sensors">Show all sensors</string>
+    <string name="sensors_waiting">Waiting for sensor values… Menu: Show all sensors</string>
     <string name="home_elm_connection">ELM connection</string>
     <string name="home_ecu_connection">ECU connection</string>
     <string name="home_start">Start</string>

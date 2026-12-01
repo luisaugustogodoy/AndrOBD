@@ -92,6 +92,28 @@ public class LaunchSmokeTest
 		}
 	}
 
+	/** closing the tile dashboard returns to the home screen, not to a list of live data */
+	@Test
+	public void closingTheTileDashboardShowsTheHomeScreen() throws Exception
+	{
+		grantBluetoothPermissions();
+		try (ActivityScenario<MainActivity> main = ActivityScenario.launch(MainActivity.class))
+		{
+			try
+			{
+				main.onActivity(a -> a.findViewById(R.id.home_demo).performClick());
+				main.onActivity(a -> a.findViewById(R.id.home_tile_dashboard).performClick());
+				// result of the dashboard activity: closed with the back button
+				main.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_CANCELED, null));
+				main.onActivity(a -> assertNotNull("home tiles are back",
+				                                   a.findViewById(R.id.home_tile_dashboard)));
+			} finally
+			{
+				ElmProt.runDemo = false;
+			}
+		}
+	}
+
 	/** back from the dashboard: the home screen is shown again, and it agrees with the mode */
 	@Test
 	public void homeScreenIsRestoredAfterTheDashboard() throws Exception
