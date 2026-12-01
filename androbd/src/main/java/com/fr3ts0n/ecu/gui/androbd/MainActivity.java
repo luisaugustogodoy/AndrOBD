@@ -585,6 +585,9 @@ public class MainActivity extends PluginManager
     @Override
     protected void onCreate(Bundle savedInstanceState)
     {
+        // show the stack trace on screen if the app crashes
+        CrashHandler.install(this);
+
         // instantiate superclass
         super.onCreate(savedInstanceState);
 
@@ -2811,7 +2814,9 @@ public class MainActivity extends PluginManager
      */
     private void updateHomePanel()
     {
-        if (homeElmState == null || !homeElmState.isAttachedToWindow())
+        // not on the home screen (yet): nothing to update
+        if (homeElmState == null || homeEcuState == null
+            || homeConnectionToggle == null || homeDemo == null)
         {
             return;
         }

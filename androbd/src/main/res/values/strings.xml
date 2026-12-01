@@ -28,6 +28,14 @@
     <string name="home_state_disconnected">Disconnected</string>
     <string name="home_state_demo">Demo</string>
 
+    <!-- crash report -->
+    <string name="crash_report_title">AndrOBD stopped unexpectedly</string>
+    <string name="crash_report_hint">Please send a screenshot of this text, or use Copy or Share, so the problem can be fixed.</string>
+    <string name="crash_report_copy">Copy</string>
+    <string name="crash_report_copied">Copied</string>
+    <string name="crash_report_share">Share</string>
+    <string name="crash_report_close">Close</string>
+
     <!-- tile dashboard -->
     <string name="dash_choose_values">Choose values</string>
     <string name="dash_choose_title">Values on the dashboard</string>

@@ -87,6 +87,14 @@
             android:name=".DashBoardActivity"
             android:configChanges="touchscreen|orientation|screenSize"
             android:label="@string/dashboard" />
+        <!-- shows the stack trace of a crash; own process so it survives the crash of the app -->
+        <activity
+            android:name=".CrashReportActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/crash_report_title"
+            android:process=":crash"
+            android:theme="@android:style/Theme.DeviceDefault" />
         <activity
             android:name=".TilesDashboardActivity"
             android:configChanges="touchscreen|orientation|screenSize"
