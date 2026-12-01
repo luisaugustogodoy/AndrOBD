@@ -240,4 +240,85 @@ public class LaunchSmokeTest
 			});
 		}
 	}
+
+	/**
+	 * Every main button of the home screen must open something and the way back must work.
+	 * Walks the tiles in demo mode, like a user would.
+	 */
+	@Test
+	public void everyHomeTileOpensAndTheWayBackWorks() throws Exception
+	{
+		grantBluetoothPermissions();
+		try (ActivityScenario<MainActivity> main = ActivityScenario.launch(MainActivity.class))
+		{
+			try
+			{
+				main.onActivity(a -> a.findViewById(R.id.home_demo).performClick());
+
+				int[] tiles = {R.id.home_tile_live_data, R.id.home_tile_all_sensors,
+				               R.id.home_tile_trouble_codes};
+				for (int tile : tiles)
+				{
+					main.onActivity(a -> a.findViewById(tile).performClick());
+					// a list of the service is shown instead of the tiles ...
+					main.onActivity(a -> assertTrue("tile " + a.getResources().getResourceEntryName(tile)
+					                                + " opened nothing",
+					                                a.findViewById(R.id.home_tile_dashboard) == null));
+					// ... and back leads to the home screen again
+					main.onActivity(a -> a.onBackPressed());
+					main.onActivity(a -> assertNotNull(
+						"back from " + a.getResources().getResourceEntryName(tile)
+						+ " does not show the home screen",
+						a.findViewById(R.id.home_tile_dashboard)));
+				}
+
+				// the dashboard tile has its own activity
+				main.onActivity(a -> a.findViewById(R.id.home_tile_dashboard).performClick());
+				Intent dash = nextStartedActivity();
+				assertNotNull("dashboard was not started", dash);
+				assertEquals(TilesDashboardActivity.class.getName(),
+				             dash.getComponent().getClassName());
+				main.onActivity(a -> a.onBackPressed());
+
+				// the settings tile has its own activity too
+				main.onActivity(a -> a.findViewById(R.id.home_tile_settings).performClick());
+				Intent settings = nextStartedActivity();
+				assertNotNull("settings were not started", settings);
+				assertEquals(SettingsActivity.class.getName(),
+				             settings.getComponent().getClassName());
+			}
+			finally
+			{
+				ElmProt.runDemo = false;
+			}
+		}
+	}
+
+	/** the settings can be left with the back button and with the arrow of the action bar */
+	@Test
+	public void settingsCanBeLeft() throws Exception
+	{
+		try (ActivityScenario<SettingsActivity> settings =
+			     ActivityScenario.launch(SettingsActivity.class))
+		{
+			settings.onActivity(a ->
+			{
+				a.getOnBackPressedDispatcher().onBackPressed();
+				assertTrue("back button does not leave the settings", a.isFinishing());
+			});
+		}
+		try (ActivityScenario<SettingsActivity> settings =
+			     ActivityScenario.launch(SettingsActivity.class))
+		{
+			settings.onActivity(a ->
+			{
+				assertNotNull("settings have no action bar", a.getSupportActionBar());
+				assertTrue("no back arrow in the settings",
+				           (a.getSupportActionBar().getDisplayOptions()
+				            & ActionBar.DISPLAY_HOME_AS_UP) != 0);
+				assertTrue("back arrow was not handled", a.onSupportNavigateUp());
+				assertTrue("back arrow does not leave the settings", a.isFinishing());
+			});
+		}
+	}
 }

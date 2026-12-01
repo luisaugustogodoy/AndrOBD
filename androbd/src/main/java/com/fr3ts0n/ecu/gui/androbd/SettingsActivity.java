@@ -109,6 +109,13 @@ public class SettingsActivity extends AppCompatActivity
 		applyLocale(this);
 		super.onCreate(savedInstanceState);
 
+		// visible way back, independent of system gestures or buttons
+		ActionBar bar = getSupportActionBar();
+		if (bar != null)
+		{
+			bar.setDisplayHomeAsUpEnabled(true);
+		}
+
 		if (savedInstanceState == null)
 		{
 			getSupportFragmentManager()
@@ -116,6 +123,17 @@ public class SettingsActivity extends AppCompatActivity
 				.replace(android.R.id.content, new SettingsFragment())
 				.commit();
 		}
+	}
+
+	/**
+	 * The back arrow of the action bar: same as the back button (one sub screen back, from the
+	 * first screen leave the settings)
+	 */
+	@Override
+	public boolean onSupportNavigateUp()
+	{
+		getOnBackPressedDispatcher().onBackPressed();
+		return true;
 	}
 
 	/**
