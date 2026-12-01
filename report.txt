@@ -1,0 +1,146 @@
+commit: 43a304a562b8a7dc487c7b0d18ec05039da04e93
+branch: feature/tile-dashboard
+result: failure
+
+* What went wrong:
+A problem occurred configuring root project 'AndrOBD'.
+> Could not resolve all artifacts for configuration 'classpath'.
+> Could not find org.jetbrains.kotlin:kotlin-stdlib:2.2.10.
+Searched in the following locations:
+- https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.2.10/kotlin-stdlib-2.2.10.pom
+- https://dl.google.com/dl/android/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.2.10/kotlin-stdlib-2.2.10.pom
+Required by:
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools.build:gradle-settings-api:9.3.1
+> Could not find com.google.guava:guava:33.4.0-jre.
+- https://repo.maven.apache.org/maven2/com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.pom
+- https://dl.google.com/dl/android/maven2/com/google/guava/guava/33.4.0-jre/guava-33.4.0-jre.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools.build:gradle-api:9.3.1
+> Could not find org.ow2.asm:asm:9.9.
+- https://repo.maven.apache.org/maven2/org/ow2/asm/asm/9.9/asm-9.9.pom
+- https://dl.google.com/dl/android/maven2/org/ow2/asm/asm/9.9/asm-9.9.pom
+> Could not find org.jetbrains.kotlin:kotlin-gradle-plugin-api:2.2.10.
+- https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin-api/2.2.10/kotlin-gradle-plugin-api-2.2.10.pom
+- https://dl.google.com/dl/android/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin-api/2.2.10/kotlin-gradle-plugin-api-2.2.10.pom
+> Could not find org.apache.httpcomponents:httpmime:4.5.6.
+- https://repo.maven.apache.org/maven2/org/apache/httpcomponents/httpmime/4.5.6/httpmime-4.5.6.pom
+- https://dl.google.com/dl/android/maven2/org/apache/httpcomponents/httpmime/4.5.6/httpmime-4.5.6.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1
+> Could not find commons-io:commons-io:2.16.1.
+- https://repo.maven.apache.org/maven2/commons-io/commons-io/2.16.1/commons-io-2.16.1.pom
+- https://dl.google.com/dl/android/maven2/commons-io/commons-io/2.16.1/commons-io-2.16.1.pom
+> Could not find org.ow2.asm:asm-analysis:9.9.
+- https://repo.maven.apache.org/maven2/org/ow2/asm/asm-analysis/9.9/asm-analysis-9.9.pom
+- https://dl.google.com/dl/android/maven2/org/ow2/asm/asm-analysis/9.9/asm-analysis-9.9.pom
+> Could not find org.ow2.asm:asm-commons:9.9.
+- https://repo.maven.apache.org/maven2/org/ow2/asm/asm-commons/9.9/asm-commons-9.9.pom
+- https://dl.google.com/dl/android/maven2/org/ow2/asm/asm-commons/9.9/asm-commons-9.9.pom
+> Could not find org.ow2.asm:asm-util:9.9.
+- https://repo.maven.apache.org/maven2/org/ow2/asm/asm-util/9.9/asm-util-9.9.pom
+- https://dl.google.com/dl/android/maven2/org/ow2/asm/asm-util/9.9/asm-util-9.9.pom
+> Could not find org.glassfish.jaxb:jaxb-runtime:2.3.2.
+- https://repo.maven.apache.org/maven2/org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.pom
+- https://dl.google.com/dl/android/maven2/org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2.pom
+> Could not find net.sf.jopt-simple:jopt-simple:4.9.
+- https://repo.maven.apache.org/maven2/net/sf/jopt-simple/jopt-simple/4.9/jopt-simple-4.9.pom
+- https://dl.google.com/dl/android/maven2/net/sf/jopt-simple/jopt-simple/4.9/jopt-simple-4.9.pom
+> Could not find com.squareup:javapoet:1.13.0.
+- https://repo.maven.apache.org/maven2/com/squareup/javapoet/1.13.0/javapoet-1.13.0.pom
+- https://dl.google.com/dl/android/maven2/com/squareup/javapoet/1.13.0/javapoet-1.13.0.pom
+> Could not find org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.10.
+- https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/2.2.10/kotlin-gradle-plugin-2.2.10.pom
+- https://dl.google.com/dl/android/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/2.2.10/kotlin-gradle-plugin-2.2.10.pom
+> Could not find com.google.protobuf:protobuf-java:3.25.5.
+- https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-java/3.25.5/protobuf-java-3.25.5.pom
+- https://dl.google.com/dl/android/maven2/com/google/protobuf/protobuf-java/3.25.5/protobuf-java-3.25.5.pom
+> Could not find com.google.protobuf:protobuf-java-util:3.25.5.
+- https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-java-util/3.25.5/protobuf-java-util-3.25.5.pom
+- https://dl.google.com/dl/android/maven2/com/google/protobuf/protobuf-java-util/3.25.5/protobuf-java-util-3.25.5.pom
+> Could not find com.google.code.gson:gson:2.11.0.
+- https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.pom
+- https://dl.google.com/dl/android/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.pom
+> Could not find com.google.crypto.tink:tink:1.7.0.
+- https://repo.maven.apache.org/maven2/com/google/crypto/tink/tink/1.7.0/tink-1.7.0.pom
+- https://dl.google.com/dl/android/maven2/com/google/crypto/tink/tink/1.7.0/tink-1.7.0.pom
+> Could not find org.tensorflow:tensorflow-lite-metadata:0.2.0.
+- https://repo.maven.apache.org/maven2/org/tensorflow/tensorflow-lite-metadata/0.2.0/tensorflow-lite-metadata-0.2.0.pom
+- https://dl.google.com/dl/android/maven2/org/tensorflow/tensorflow-lite-metadata/0.2.0/tensorflow-lite-metadata-0.2.0.pom
+> Could not find net.sf.kxml:kxml2:2.3.0.
+- https://repo.maven.apache.org/maven2/net/sf/kxml/kxml2/2.3.0/kxml2-2.3.0.pom
+- https://dl.google.com/dl/android/maven2/net/sf/kxml/kxml2/2.3.0/kxml2-2.3.0.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools.lint:lint-model:32.3.1
+> Could not find org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.10.
+- https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.2.10/kotlin-stdlib-jdk8-2.2.10.pom
+- https://dl.google.com/dl/android/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk8/2.2.10/kotlin-stdlib-jdk8-2.2.10.pom
+> Could not find org.bouncycastle:bcpkix-jdk18on:1.79.
+- https://repo.maven.apache.org/maven2/org/bouncycastle/bcpkix-jdk18on/1.79/bcpkix-jdk18on-1.79.pom
+- https://dl.google.com/dl/android/maven2/org/bouncycastle/bcpkix-jdk18on/1.79/bcpkix-jdk18on-1.79.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools.build:builder:9.3.1
+> Could not find org.bouncycastle:bcprov-jdk18on:1.79.
+- https://repo.maven.apache.org/maven2/org/bouncycastle/bcprov-jdk18on/1.79/bcprov-jdk18on-1.79.pom
+- https://dl.google.com/dl/android/maven2/org/bouncycastle/bcprov-jdk18on/1.79/bcprov-jdk18on-1.79.pom
+> Could not find javax.inject:javax.inject:1.
+- https://repo.maven.apache.org/maven2/javax/inject/javax.inject/1/javax.inject-1.pom
+- https://dl.google.com/dl/android/maven2/javax/inject/javax.inject/1/javax.inject-1.pom
+> Could not find com.squareup:javawriter:2.5.0.
+- https://repo.maven.apache.org/maven2/com/squareup/javawriter/2.5.0/javawriter-2.5.0.pom
+- https://dl.google.com/dl/android/maven2/com/squareup/javawriter/2.5.0/javawriter-2.5.0.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools:sdk-common:32.3.1
+> Could not find org.apache.commons:commons-compress:1.27.1.
+- https://repo.maven.apache.org/maven2/org/apache/commons/commons-compress/1.27.1/commons-compress-1.27.1.pom
+- https://dl.google.com/dl/android/maven2/org/apache/commons/commons-compress/1.27.1/commons-compress-1.27.1.pom
+> Could not find org.jetbrains.kotlin:kotlin-reflect:2.2.10.
+- https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-reflect/2.2.10/kotlin-reflect-2.2.10.pom
+- https://dl.google.com/dl/android/maven2/org/jetbrains/kotlin/kotlin-reflect/2.2.10/kotlin-reflect-2.2.10.pom
+> Could not find org.apache.httpcomponents:httpcore:4.4.16.
+- https://repo.maven.apache.org/maven2/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.pom
+- https://dl.google.com/dl/android/maven2/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools:sdklib:32.3.1
+> Could not find com.google.jimfs:jimfs:1.1.
+- https://repo.maven.apache.org/maven2/com/google/jimfs/jimfs/1.1/jimfs-1.1.pom
+- https://dl.google.com/dl/android/maven2/com/google/jimfs/jimfs/1.1/jimfs-1.1.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools:repository:32.3.1
+> Could not find org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0.
+- https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.9.0/kotlinx-coroutines-core-1.9.0.pom
+- https://dl.google.com/dl/android/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.9.0/kotlinx-coroutines-core-1.9.0.pom
+> Could not find org.jetbrains:annotations:23.0.0.
+- https://repo.maven.apache.org/maven2/org/jetbrains/annotations/23.0.0/annotations-23.0.0.pom
+- https://dl.google.com/dl/android/maven2/org/jetbrains/annotations/23.0.0/annotations-23.0.0.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools.ddms:ddmlib:32.3.1
+> Could not find com.google.auto.value:auto-value-annotations:1.6.2.
+- https://repo.maven.apache.org/maven2/com/google/auto/value/auto-value-annotations/1.6.2/auto-value-annotations-1.6.2.pom
+- https://dl.google.com/dl/android/maven2/com/google/auto/value/auto-value-annotations/1.6.2/auto-value-annotations-1.6.2.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools.build:bundletool:1.18.3
+> Could not find com.google.errorprone:error_prone_annotations:2.3.1.
+- https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.3.1/error_prone_annotations-2.3.1.pom
+- https://dl.google.com/dl/android/maven2/com/google/errorprone/error_prone_annotations/2.3.1/error_prone_annotations-2.3.1.pom
+> Could not find com.google.dagger:dagger:2.28.3.
+- https://repo.maven.apache.org/maven2/com/google/dagger/dagger/2.28.3/dagger-2.28.3.pom
+- https://dl.google.com/dl/android/maven2/com/google/dagger/dagger/2.28.3/dagger-2.28.3.pom
+> Could not find org.bitbucket.b_c:jose4j:0.9.5.
+- https://repo.maven.apache.org/maven2/org/bitbucket/b_c/jose4j/0.9.5/jose4j-0.9.5.pom
+- https://dl.google.com/dl/android/maven2/org/bitbucket/b_c/jose4j/0.9.5/jose4j-0.9.5.pom
+> Could not find org.slf4j:slf4j-api:1.7.30.
+- https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/1.7.30/slf4j-api-1.7.30.pom
+- https://dl.google.com/dl/android/maven2/org/slf4j/slf4j-api/1.7.30/slf4j-api-1.7.30.pom
+> Could not find org.apache.httpcomponents:httpclient:4.5.14.
+- https://repo.maven.apache.org/maven2/org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.pom
+- https://dl.google.com/dl/android/maven2/org/apache/httpcomponents/httpclient/4.5.14/httpclient-4.5.14.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools.analytics-library:crash:32.3.1
+> Could not find net.java.dev.jna:jna-platform:5.6.0.
+- https://repo.maven.apache.org/maven2/net/java/dev/jna/jna-platform/5.6.0/jna-platform-5.6.0.pom
+- https://dl.google.com/dl/android/maven2/net/java/dev/jna/jna-platform/5.6.0/jna-platform-5.6.0.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools.analytics-library:shared:32.3.1
+> Could not find com.googlecode.juniversalchardet:juniversalchardet:1.0.3.
+- https://repo.maven.apache.org/maven2/com/googlecode/juniversalchardet/juniversalchardet/1.0.3/juniversalchardet-1.0.3.pom
+- https://dl.google.com/dl/android/maven2/com/googlecode/juniversalchardet/juniversalchardet/1.0.3/juniversalchardet-1.0.3.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > androidx.databinding:databinding-compiler-common:9.3.1
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools.build.jetifier:jetifier-processor:1.0.0-beta10
+> Could not find org.jdom:jdom2:2.0.6.
+- https://repo.maven.apache.org/maven2/org/jdom/jdom2/2.0.6/jdom2-2.0.6.pom
+- https://dl.google.com/dl/android/maven2/org/jdom/jdom2/2.0.6/jdom2-2.0.6.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools.build.jetifier:jetifier-core:1.0.0-beta10
+> Could not find com.google.code.findbugs:jsr305:3.0.2.
+- https://repo.maven.apache.org/maven2/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.pom
+- https://dl.google.com/dl/android/maven2/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.pom
+buildscript of root project 'AndrOBD' > com.android.tools.build:gradle:9.3.1 > com.android.tools.build:builder:9.3.1 > com.android.tools.build:apkzlib:9.3.1
+BUILD FAILED in 9s
