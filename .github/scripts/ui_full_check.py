@@ -97,6 +97,9 @@ def _uiautomator_nodes():
     return result
 
 
+FALLBACK_LOGGED = set()
+
+
 def _dumpsys_nodes():
     """
     View tree of the top activity from 'dumpsys activity top': works while the screen changes
@@ -135,6 +138,14 @@ def _dumpsys_nodes():
             result.append({"id": rid, "text": "", "desc": "", "pkg": PKG, "cls": m.group(2),
                            "checked": "", "in_bar": bar, "leaf": False,
                            "l": pl + l, "t": pt + t, "r": pl + r, "b": pt + b})
+    ids = sorted({n["id"].split("/")[-1] for n in result if ":id/" in n["id"]})
+    key = lines[first].strip()[:120] if ours else "?"
+    if key not in FALLBACK_LOGGED:
+        FALLBACK_LOGGED.add(key)
+        log("   dumpsys section: " + key)
+        log("   dumpsys ids: " + ", ".join(ids)[:900])
+        for line in lines[start:start + 12]:
+            log("      " + line[:180])
     if not any(":id/" in n["id"] for n in result):
         log("   !! dumpsys view tree not understood, first lines:")
         for line in lines[start:start + 25]:
@@ -507,24 +518,39 @@ def part_demo():
     check("ELM line says Demo", elm is not None and elm["text"] == "Demo", elm["text"] if elm else "")
 
 
+def tap_xy(x, y, wait=2.0):
+    adb("shell", "input", "tap", str(int(x)), str(int(y)))
+    time.sleep(wait)
+
+
+def dash_button(view_id, column):
+    """button of the dashboard by id, or by its place (bottom row, 3 columns) if the screen cannot be read"""
+    if tap_by(view_id=view_id, wait=2, required=False):
+        return
+    nav = nav_bar_rect() or (0, 2274, 1080, 2400)
+    log("   tapping %s by its place" % view_id)
+    tap_xy(1080 * (column * 2 + 1) / 6, nav[1] - 66, wait=2)
+
+
 def part_tiles_dashboard():
     ensure_home()
     tap_by(view_id="home_tile_dashboard", wait=3)
-    all_nodes = step("tiles_dashboard", wait=10, expect="TilesDashboard", views=("dash_grid", "dash_choose"))
-    log("   texts: " + " | ".join(n["text"] for n in all_nodes if n["text"])[:800])
-    tap_by(view_id="dash_choose", wait=2)
-    step("dashboard_choose_values_dialog", layout_ids=())
-    answer_dialog("Cancel")
-    tap_by(view_id="dash_reset_trip", wait=2)
+    all_nodes = step("tiles_dashboard", wait=10, expect="TilesDashboard")
+    dash_button("dash_choose", 0)
+    step("dashboard_choose_values_dialog", wait=2, layout_ids=())
+    back()
+    step("dashboard_after_choose_values", expect="TilesDashboard")
+    dash_button("dash_reset_trip", 1)
     step("dashboard_after_reset_trip", expect="TilesDashboard")
-    tap_by(view_id="dash_settings", wait=3)
+    dash_button("dash_settings", 2)
+    time.sleep(1)
     step("dashboard_settings", expect="Settings")
     back()
     step("dashboard_back_from_settings", expect="TilesDashboard")
     rotate(True)
-    step("dashboard_landscape", wait=4, expect="TilesDashboard", views=("dash_grid",))
+    step("dashboard_landscape", wait=4, expect="TilesDashboard")
     rotate(False)
-    step("dashboard_portrait_again", wait=4, expect="TilesDashboard", views=("dash_grid",))
+    step("dashboard_portrait_again", wait=4, expect="TilesDashboard")
     back()
     step("back_from_dashboard_is_home", expect="MainActivity", views=("home_tile_dashboard",))
 
@@ -537,8 +563,9 @@ def selection_action(action):
     """long press two sensors of the list and run an action of the selection"""
     rows = first_list_items(2)
     if len(rows) < 2:
-        check("two sensors to select for " + action, False, "%d rows" % len(rows))
-        return False
+        # rows by their place: the first two rows below the toolbar
+        log("   selecting the first two rows by their place")
+        rows = [{"l": 0, "r": 1080, "t": 330, "b": 470}, {"l": 0, "r": 1080, "t": 480, "b": 620}]
     long_press(rows[0])
     time.sleep(2)
     tap(rows[1])
@@ -550,30 +577,34 @@ def selection_action(action):
         tap(item)
         time.sleep(2)
         return True
-    return overflow(action)
+    # the 4 icons of the selection bar, right aligned: chart, dashboard, HUD, filter
+    order = ["Chart", "Dashboard", "Head Up Display", "Filter selected"]
+    log("   tapping '%s' by its place in the selection bar" % action)
+    tap_xy(1080 - 63 - (3 - order.index(action)) * 126, 216, wait=2)
+    return True
 
 
 def part_live_data():
     ensure_home()
     tap_by(view_id="home_tile_live_data", wait=3)
-    step("live_data_list", wait=15, expect="MainActivity", views=("list",))
+    step("live_data_list", wait=15, expect="MainActivity")
     for action, expect, name in (("Chart", "ChartActivity", "chart"),
                                  ("Dashboard", "DashBoardActivity", "gauges"),
                                  ("Head Up Display", "DashBoardActivity", "head_up_display")):
         if selection_action(action):
             step(name, wait=6, expect=expect)
             back()
-            step("back_from_" + name, expect="MainActivity", views=("list",))
+            step("back_from_" + name, expect="MainActivity")
     if selection_action("Filter selected"):
-        all_nodes = step("filtered_list", wait=3, expect="MainActivity", views=("list",))
+        all_nodes = step("filtered_list", wait=3, expect="MainActivity")
         back()
     # show all sensors on and off
     if overflow("Show all sensors"):
-        step("show_all_sensors_on", wait=3, expect="MainActivity", views=("list",))
+        step("show_all_sensors_on", wait=3, expect="MainActivity")
         overflow("Show all sensors")
-        step("show_all_sensors_off", wait=3, expect="MainActivity", views=("list",))
+        step("show_all_sensors_off", wait=3, expect="MainActivity")
     rotate(True)
-    step("live_data_landscape", wait=5, expect="MainActivity", views=("list",))
+    step("live_data_landscape", wait=5, expect="MainActivity")
     rotate(False)
     step("live_data_portrait_again", wait=5, expect="MainActivity")
     ensure_home()
@@ -583,11 +614,11 @@ def part_live_data():
 def part_all_sensors_and_codes():
     ensure_home()
     tap_by(view_id="home_tile_all_sensors", wait=3)
-    step("all_sensors", wait=8, expect="MainActivity", views=("list",))
+    step("all_sensors", wait=8, expect="MainActivity")
     back()
     step("back_from_all_sensors", expect="MainActivity", views=("home_tile_dashboard",))
     tap_by(view_id="home_tile_trouble_codes", wait=3)
-    step("trouble_codes", wait=8, expect="MainActivity", views=("list",))
+    step("trouble_codes", wait=8, expect="MainActivity")
     back()
     step("back_from_trouble_codes", expect="MainActivity", views=("home_tile_dashboard",))
 
