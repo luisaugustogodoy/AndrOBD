@@ -60,33 +60,88 @@ def shot(name):
         log("screenshot timeout: " + name)
 
 
-def nodes():
-    """all views of the screen as dicts (uiautomator dump), empty list if the dump fails"""
-    for _ in range(4):
-        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-        xml = adb("shell", "cat", "/sdcard/ui.xml")
-        start = xml.find("<?xml")
-        if start < 0:
-            start = xml.find("<hierarchy")
-        if start >= 0:
-            try:
-                root = ET.fromstring(xml[start:])
-            except ET.ParseError:
-                time.sleep(2)
-                continue
-            result = []
-            for n in root.iter("node"):
-                m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
-                if not m:
-                    continue
+BAR_IDS = ("action_bar_container", "action_mode_bar", "action_context_bar")
+
+
+def _uiautomator_nodes():
+    adb("shell", "rm", "-f", "/sdcard/ui.xml")
+    out = adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    if "dumped" not in out:
+        return None
+    xml = adb("shell", "cat", "/sdcard/ui.xml")
+    start = xml.find("<?xml")
+    if start < 0:
+        start = xml.find("<hierarchy")
+    if start < 0:
+        return None
+    try:
+        root = ET.fromstring(xml[start:])
+    except ET.ParseError:
+        return None
+    result = []
+
+    def walk(el, in_bar):
+        for n in el.findall("node"):
+            m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
+            rid = n.get("resource-id", "")
+            bar = in_bar or any(rid.endswith(":id/" + i) for i in BAR_IDS)
+            if m:
                 l, t, r, b = map(int, m.groups())
-                result.append({"id": n.get("resource-id", ""), "text": n.get("text", ""),
+                result.append({"id": rid, "text": n.get("text", ""),
                                "desc": n.get("content-desc", ""), "pkg": n.get("package", ""),
                                "cls": n.get("class", ""), "checked": n.get("checked", ""),
+                               "in_bar": bar, "leaf": len(n.findall("node")) == 0,
                                "l": l, "t": t, "r": r, "b": b})
+            walk(n, bar)
+    walk(root, False)
+    return result
+
+
+def _dumpsys_nodes():
+    """
+    View tree of the top activity from 'dumpsys activity top': works while the screen changes
+    all the time (uiautomator needs an idle screen). Only ids, classes and positions, no texts.
+    """
+    out = adb("shell", "dumpsys", "activity", "top")
+    lines = out.splitlines()
+    try:
+        start = max(i for i, l in enumerate(lines) if "View Hierarchy:" in l)
+    except ValueError:
+        return []
+    pat = re.compile(r"^(\s*)([\w.$]+)\{[0-9a-f]+ ([VIG])\S* \S+ (-?\d+),(-?\d+)-(-?\d+),(-?\d+)(?: #[0-9a-f]+ (\S+))?")
+    stack = []          # (indent, abs_left, abs_top, visible, in_bar)
+    result = []
+    for line in lines[start + 1:]:
+        if line.strip() and not line.startswith(" "):
+            break
+        m = pat.match(line)
+        if not m:
+            continue
+        indent = len(m.group(1))
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        pl, pt, pvis, pbar = (stack[-1][1], stack[-1][2], stack[-1][3], stack[-1][4]) if stack else (0, 0, True, False)
+        l, t, r, b = (int(m.group(i)) for i in range(4, 8))
+        rid = m.group(8) or ""
+        vis = pvis and m.group(3) == "V"
+        bar = pbar or any(rid.endswith(":id/" + i) for i in BAR_IDS)
+        stack.append((indent, pl + l, pt + t, vis, bar))
+        if vis:
+            result.append({"id": rid, "text": "", "desc": "", "pkg": PKG, "cls": m.group(2),
+                           "checked": "", "in_bar": bar, "leaf": False,
+                           "l": pl + l, "t": pt + t, "r": pl + r, "b": pt + b})
+    return result
+
+
+def nodes():
+    """all views of the screen as dicts; uiautomator, or the view tree of dumpsys if the screen is never idle"""
+    for _ in range(2):
+        result = _uiautomator_nodes()
+        if result is not None:
             return result
-        time.sleep(2)
-    return []
+        time.sleep(1)
+    log("   (screen never idle: view tree from dumpsys)")
+    return _dumpsys_nodes()
 
 
 def find(all_nodes, view_id=None, text=None, desc=None, prefix=None):
@@ -127,19 +182,28 @@ def top_activity():
     return "?"
 
 
-def nav_bar_top(all_nodes):
-    out = adb("shell", "dumpsys", "window", "windows")
-    block = re.split(r"\n\s*Window #", out)
-    for b in block:
-        if "NavigationBar" in b.split("\n", 1)[0]:
-            m = re.search(r"[fF]rame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b)
-            if m and int(m.group(2)) > 0:
-                return int(m.group(2))
-    for n in all_nodes:
-        if n["pkg"] == "com.android.systemui" and "navigation_bar" in n["id"]:
-            return n["t"]
-    size = re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size"))
-    return int(size.group(2)) if size else 99999
+NAV_LOGGED = [False]
+
+
+def nav_bar_rect():
+    """position of the navigation bar (bottom in portrait, at the side in landscape)"""
+    out = adb("shell", "dumpsys", "window")
+    best = None
+    for line in out.splitlines():
+        if "navigationBars" not in line:
+            continue
+        m = re.search(r"[fF]rame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", line)
+        if m:
+            l, t, r, b = map(int, m.groups())
+            if r > l and b > t and "mVisible=false" not in line and "visible=false" not in line:
+                best = (l, t, r, b)
+                if not NAV_LOGGED[0]:
+                    log("   nav bar from: " + line.strip()[:200])
+                    NAV_LOGGED[0] = True
+                break
+    if best is None:
+        log("   !! navigation bar position not found")
+    return best
 
 
 def tap_by(view_id=None, text=None, desc=None, prefix=None, wait=1.0, required=True):
@@ -199,22 +263,33 @@ def health():
     return top
 
 
+def overlaps(n, rect):
+    l, t, r, b = rect
+    return n["l"] < r - 2 and n["r"] > l + 2 and n["t"] < b - 2 and n["b"] > t + 2
+
+
 def layout(all_nodes, ids):
-    """the given views of the app are below the toolbar and above the navigation bar"""
-    bar = find(all_nodes, view_id="action_bar_container")
-    bar_bottom = bar["b"] if bar and bar["pkg"] == PKG else 0
-    nav_top = nav_bar_top(all_nodes)
-    seen = 0
-    for view_id in ids:
-        n = find(all_nodes, view_id=view_id)
-        if not n or n["pkg"] != PKG:
+    """
+    Nothing of the app under the toolbar or the navigation bar: the given views and every text
+    (labels, values) of the content.
+    """
+    bar = next((n for n in all_nodes if n["pkg"] == PKG and any(n["id"].endswith(":id/" + i) for i in BAR_IDS[:1])), None)
+    bar_rect = (bar["l"], bar["t"], bar["r"], bar["b"]) if bar else None
+    nav = nav_bar_rect()
+    bad = []
+    for n in all_nodes:
+        if n["pkg"] != PKG or n["in_bar"]:
             continue
-        seen += 1
-        under_bar = bar_bottom and n["t"] < bar_bottom - 2
-        under_nav = n["b"] > nav_top + 2
-        check("layout of %s" % view_id, not (under_bar or under_nav),
-              "top=%d bottom=%d toolbar ends %d, nav bar starts %d" % (n["t"], n["b"], bar_bottom, nav_top))
-    return seen
+        named = any(n["id"].endswith(":id/" + i) for i in ids)
+        if not named and not (n["leaf"] and n["text"].strip()):
+            continue
+        if bar_rect and overlaps(n, bar_rect):
+            bad.append("%s '%s' under the toolbar (%d..%d, toolbar ends %d)"
+                       % (n["id"].split("/")[-1], n["text"][:20], n["t"], n["b"], bar_rect[3]))
+        if nav and overlaps(n, nav):
+            bad.append("%s '%s' under the nav bar (%d,%d-%d,%d, nav %s)"
+                       % (n["id"].split("/")[-1], n["text"][:20], n["l"], n["t"], n["r"], n["b"], nav))
+    check("nothing under toolbar or nav bar", not bad, " ; ".join(bad[:5]))
 
 
 def step(name, wait=2.0, expect=None, views=(), layout_ids=None):
@@ -238,7 +313,7 @@ def step(name, wait=2.0, expect=None, views=(), layout_ids=None):
     for v in views:
         check("shows " + v, find(all_nodes, view_id=v) is not None)
     ids = layout_ids if layout_ids is not None else (
-        "home_tile_dashboard", "home_tile_settings", "home_connection_toggle", "home_demo", "list",
+        "home_tile_dashboard", "home_tile_settings", "home_connection_toggle", "home_demo",
         "dash_grid", "dash_choose", "dash_settings", "ff_selector")
     if PKG in top:
         layout(all_nodes, ids)
@@ -297,10 +372,10 @@ def overflow(entry, submenu=None):
         tap(direct)
     else:
         more = find(all_nodes, desc="More options")
-        if not more:
-            check("menu button", False, "no 'More options'")
-            return False
-        tap(more)
+        if more:
+            tap(more)
+        else:
+            adb("shell", "input", "keyevent", "KEYCODE_MENU")
         time.sleep(2)
         n = find(nodes(), text=entry)
         if not n:
@@ -436,6 +511,10 @@ def part_tiles_dashboard():
     step("back_from_dashboard_is_home", expect="MainActivity", views=("home_tile_dashboard",))
 
 
+ACTION_IDS = {"Chart": "chart_selected", "Dashboard": "dashboard_selected",
+              "Head Up Display": "hud_selected", "Filter selected": "filter_selected"}
+
+
 def selection_action(action):
     """long press two sensors of the list and run an action of the selection"""
     rows = first_list_items(2)
@@ -448,6 +527,11 @@ def selection_action(action):
     time.sleep(2)
     STEP_NO[0] += 1
     shot("%02d_selection_for_%s" % (STEP_NO[0], action.replace(" ", "_")))
+    item = find(nodes(), view_id=ACTION_IDS[action])
+    if item:
+        tap(item)
+        time.sleep(2)
+        return True
     return overflow(action)
 
 
@@ -519,10 +603,20 @@ def part_obd_services():
 def part_menu_entries():
     ensure_home()
     if overflow("Day/Night view mode"):
-        step("night_mode", wait=5, expect="MainActivity", views=("home_tile_dashboard",))
+        all_nodes = step("night_mode", wait=8, expect="MainActivity", views=("home_tile_dashboard",))
+        elm = find(all_nodes, view_id="home_elm_state")
+        check("demo keeps running after day/night", elm is not None and elm["text"] == "Demo",
+              elm["text"] if elm else "")
+        check("no ECU question after day/night", find(all_nodes, prefix="Select ECU") is None)
         ensure_home()
+        tap_by(view_id="home_tile_live_data", wait=3)
         overflow("Day/Night view mode")
-        step("day_mode_again", wait=5, expect="MainActivity", views=("home_tile_dashboard",))
+        step("day_mode_again_in_live_data", wait=8, expect="MainActivity", layout_ids=())
+        ensure_home()
+        all_nodes = step("day_mode_home", wait=2, expect="MainActivity", views=("home_tile_dashboard",))
+        elm = find(all_nodes, view_id="home_elm_state")
+        check("demo keeps running after the second switch", elm is not None and elm["text"] == "Demo",
+              elm["text"] if elm else "")
     ensure_home()
     if overflow("Save measurement"):
         step("save_measurement", wait=5)
@@ -559,6 +653,10 @@ def part_settings():
         tap(n)
         slug = re.sub(r"[^a-z]+", "_", page.lower()).strip("_")
         step("settings_" + slug, wait=3, expect="Settings")
+        if page == "OBD options":
+            texts = [n["text"] for n in nodes()]
+            check("adapter type is not DEMO after opening the settings", "DEMO" not in texts,
+                  " | ".join(t for t in texts if t)[:300])
         if inner:
             m = find(nodes(), text=inner)
             if m:
@@ -609,6 +707,21 @@ def part_stop():
     elm = find(all_nodes, view_id="home_elm_state")
     check("ELM line says Disconnected", elm is not None and elm["text"] == "Disconnected",
           elm["text"] if elm else "")
+
+
+def part_start_uses_bluetooth():
+    ensure_home()
+    tap_by(view_id="home_connection_toggle", wait=4)
+    step("start_after_settings", wait=3, expect="BtDeviceList")
+    for _ in range(2):
+        if is_home():
+            break
+        back()
+    ensure_home()
+    toggle = find(nodes(), view_id="home_connection_toggle")
+    if toggle and toggle["text"].lower() == "stop":
+        tap(toggle)
+        time.sleep(3)
 
 
 def part_reset_and_load():
@@ -675,6 +788,7 @@ def main():
                      ("rotation", part_rotation_home),
                      ("leave and return", part_leave_and_return),
                      ("stop", part_stop),
+                     ("start uses bluetooth", part_start_uses_bluetooth),
                      ("reset and load", part_reset_and_load),
                      ("cold start", part_cold_start)):
         run(name, fn)

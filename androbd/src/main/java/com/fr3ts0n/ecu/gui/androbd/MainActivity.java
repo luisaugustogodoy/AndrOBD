@@ -313,6 +313,26 @@ public class MainActivity extends PluginManager
      * current operating mode
      */
     private MODE mode = MODE.OFFLINE;
+
+    /*
+     * Android rebuilds this screen on some changes: day/night (also the automatic dark mode of the
+     * phone at sunset), language, split screen. That destroys the activity, and with it the
+     * connection. Remember what was running, so that the new screen reconnects on its own: same
+     * adapter, same ECU, same list, without asking.
+     */
+    /** mode before the rebuild, null if the activity was not rebuilt */
+    private static MODE modeBeforeRebuild = null;
+    /** OBD service (list) shown before the rebuild */
+    private static int serviceBeforeRebuild = ObdProt.OBD_SVC_NONE;
+    /** title of the list shown before the rebuild */
+    private static CharSequence titleBeforeRebuild = null;
+    /** reconnecting after a rebuild: use the last adapter and ECU without asking */
+    private static boolean resumingConnection = false;
+    /** list to show again once the vehicle answers after the reconnect */
+    private static int serviceAfterReconnect = ObdProt.OBD_SVC_NONE;
+    private static CharSequence titleAfterReconnect = null;
+    /** the thread of the demo (only one may run) */
+    private static Thread demoThread = null;
     /**
      * Time [ms] a transient ELM state (no data, re-initialisation, ...) may last
      * before it is shown to the user, once vehicle data has been received
@@ -491,8 +511,15 @@ public class MainActivity extends PluginManager
                         {
                             showElmState(state);
                         }
+                        // reconnected after a rebuild: show the list of before
+                        if (state == ElmProt.STAT.ECU_DETECTED
+                            && serviceAfterReconnect > ObdProt.OBD_SVC_NONE)
+                        {
+                            setObdService(serviceAfterReconnect, titleAfterReconnect);
+                            serviceAfterReconnect = ObdProt.OBD_SVC_NONE;
+                        }
                         // if last selection shall be restored ...
-                        if (istRestoreWanted(PRESELECT.LAST_SERVICE))
+                        else if (istRestoreWanted(PRESELECT.LAST_SERVICE))
                         {
                             if (state == ElmProt.STAT.ECU_DETECTED)
                             {
@@ -613,6 +640,7 @@ public class MainActivity extends PluginManager
 
         // get preferences
         prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        repairAdapterTypeDefault(prefs);
         // register for later changes
         prefs.registerOnSharedPreferenceChangeListener(this);
 
@@ -699,7 +727,60 @@ public class MainActivity extends PluginManager
 
         // (the notification permission is requested by initSelectedMode, together with the
         //  Bluetooth permissions: two separate requests in a row cancel each other)
-        initSelectedMode();
+        if (modeBeforeRebuild != null)
+        {
+            resumeAfterRebuild();
+        } else
+        {
+            initSelectedMode();
+        }
+    }
+
+    /**
+     * The activity was rebuilt by Android (day/night, language, ...): continue as before
+     */
+    private void resumeAfterRebuild()
+    {
+        MODE wanted = modeBeforeRebuild;
+        int service = serviceBeforeRebuild;
+        CharSequence title = titleBeforeRebuild;
+        modeBeforeRebuild = null;
+        serviceBeforeRebuild = ObdProt.OBD_SVC_NONE;
+        titleBeforeRebuild = null;
+        log.info("resume after rebuild: " + wanted + ", service " + service);
+        switch (wanted)
+        {
+            case DEMO:
+                resumingConnection = true;
+                setMode(MODE.DEMO);
+                if (service > ObdProt.OBD_SVC_NONE)
+                {
+                    setObdService(service, title);
+                }
+                break;
+
+            case ONLINE:
+                if ((CommService.medium == CommService.MEDIUM.BLUETOOTH
+                     || CommService.medium == CommService.MEDIUM.BLE))
+                {
+                    mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+                    if (!hasBluetoothPermissions())
+                    {
+                        // nothing to resume without the permission
+                        initSelectedMode();
+                        break;
+                    }
+                }
+                resumingConnection = true;
+                serviceAfterReconnect = service;
+                titleAfterReconnect = title;
+                setMode(MODE.ONLINE);
+                break;
+
+            default:
+                // offline or a file: the home screen
+                break;
+        }
     }
 
     /**
@@ -931,6 +1012,20 @@ public class MainActivity extends PluginManager
     @Override
     protected void onDestroy()
     {
+        // rebuilt by Android (day/night, language, ...): the new activity continues the connection
+        boolean rebuilding = isChangingConfigurations();
+        if (rebuilding)
+        {
+            modeBeforeRebuild = mode;
+            serviceBeforeRebuild = obdService;
+            ActionBar bar = getSupportActionBar();
+            titleBeforeRebuild = bar != null ? bar.getTitle() : null;
+        } else
+        {
+            modeBeforeRebuild = null;
+            resumingConnection = false;
+        }
+
         // Stop toolbar hider thread
         setAutoHider(false);
 
@@ -961,7 +1056,7 @@ public class MainActivity extends PluginManager
         }
         
         // if bluetooth adapter was switched OFF before ...
-        if (mBluetoothAdapter != null && !initialBtStateEnabled)
+        if (!rebuilding && mBluetoothAdapter != null && !initialBtStateEnabled)
         {
             // ... turn it OFF again
             mBluetoothAdapter.disable();
@@ -1044,11 +1139,16 @@ public class MainActivity extends PluginManager
         content.getLocationOnScreen(position);
         int contentTop = position[1];
         int contentBottom = position[1] + content.getHeight();
+        int contentLeft = position[0];
+        int contentRight = position[0] + content.getWidth();
 
         WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(content);
         int barsMask = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
         int insetTop = insets != null ? insets.getInsets(barsMask).top : 0;
         int insetBottom = insets != null ? insets.getInsets(barsMask).bottom : 0;
+        // in landscape the navigation bar (and a camera cutout) is at the side
+        int insetLeft = insets != null ? insets.getInsets(barsMask).left : 0;
+        int insetRight = insets != null ? insets.getInsets(barsMask).right : 0;
 
         // upper limit: below the toolbar, if it is shown (and not an overlay on purpose)
         boolean overlay = prefs.getBoolean(PREF_AUTOHIDE, false) && prefs.getBoolean(PREF_OVERLAY, false);
@@ -1075,13 +1175,19 @@ public class MainActivity extends PluginManager
         decor.getLocationOnScreen(decorPosition);
         int limitBottom = decorPosition[1] + decor.getHeight() - insetBottom;
 
+        int limitLeft = decorPosition[0] + insetLeft;
+        int limitRight = decorPosition[0] + decor.getWidth() - insetRight;
+
         int paddingTop = Math.max(0, limitTop - contentTop);
         int paddingBottom = Math.max(0, contentBottom - limitBottom);
-        if (content.getPaddingTop() != paddingTop || content.getPaddingBottom() != paddingBottom)
+        int paddingLeft = Math.max(0, limitLeft - contentLeft);
+        int paddingRight = Math.max(0, contentRight - limitRight);
+        if (content.getPaddingTop() != paddingTop || content.getPaddingBottom() != paddingBottom
+            || content.getPaddingLeft() != paddingLeft || content.getPaddingRight() != paddingRight)
         {
-            log.fine("content padding top " + paddingTop + ", bottom " + paddingBottom);
-            content.setPadding(content.getPaddingLeft(), paddingTop,
-                               content.getPaddingRight(), paddingBottom);
+            log.fine("content padding left " + paddingLeft + ", top " + paddingTop
+                     + ", right " + paddingRight + ", bottom " + paddingBottom);
+            content.setPadding(paddingLeft, paddingTop, paddingRight, paddingBottom);
         }
     }
 
@@ -1746,6 +1852,12 @@ public class MainActivity extends PluginManager
      */
     private boolean istRestoreWanted(PRESELECT preselect)
     {
+        // reconnect after a rebuild: same adapter, same ECU, no questions
+        if (resumingConnection
+            && (preselect == PRESELECT.LAST_DEV_ADDRESS || preselect == PRESELECT.LAST_ECU_ADDRESS))
+        {
+            return true;
+        }
         return prefs.getStringSet(PREF_USE_LAST, emptyStringSet).contains(preselect.toString());
     }
 
@@ -1953,6 +2065,30 @@ public class MainActivity extends PluginManager
             default:
                 return AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
         }
+    }
+
+    /** set once the adapter type was checked for the wrong default (see repairAdapterTypeDefault) */
+    static final String PREF_MEDIUM_DEFAULT_REPAIRED = "comm_medium_default_repaired";
+
+    /**
+     * The settings had the adapter type DEMO ("0") as default value. Opening the settings saved it,
+     * and from then on "Start" ran the demo instead of connecting to the Bluetooth adapter. Once,
+     * replace a saved DEMO by Bluetooth: the demo is started with its own button.
+     */
+    static void repairAdapterTypeDefault(SharedPreferences prefs)
+    {
+        if (prefs.getBoolean(PREF_MEDIUM_DEFAULT_REPAIRED, false))
+        {
+            return;
+        }
+        SharedPreferences.Editor edit = prefs.edit();
+        if (String.valueOf(CommService.MEDIUM.DEMO.ordinal())
+                  .equals(prefs.getString(SettingsActivity.KEY_COMM_MEDIUM, null)))
+        {
+            edit.putString(SettingsActivity.KEY_COMM_MEDIUM,
+                           String.valueOf(CommService.MEDIUM.BLUETOOTH.ordinal()));
+        }
+        edit.putBoolean(PREF_MEDIUM_DEFAULT_REPAIRED, true).apply();
     }
 
     /**
@@ -2518,7 +2654,10 @@ public class MainActivity extends PluginManager
         if (getMode() == MODE.DEMO)
         {
             ElmProt.runDemo = false;
-            Toast.makeText(this, getString(R.string.demo_stopped), Toast.LENGTH_SHORT).show();
+            if (!isChangingConfigurations())
+            {
+                Toast.makeText(this, getString(R.string.demo_stopped), Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
@@ -2538,8 +2677,21 @@ public class MainActivity extends PluginManager
             setMenuItemVisible(R.id.disconnect, !allowConnect);
 
             setMenuItemEnable(R.id.obd_services, true);
+            // the demo of the previous activity (rebuild) must have ended: only one may run
+            if (demoThread != null && demoThread.isAlive())
+            {
+                ElmProt.runDemo = false;
+                demoThread.interrupt();
+                try
+                {
+                    demoThread.join(2000);
+                } catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                }
+            }
             /* The Thread object for processing the demo mode loop */
-            Thread demoThread = new Thread(CommService.elm);
+            demoThread = new Thread(CommService.elm, "demo");
             demoThread.start();
         }
     }
@@ -2891,6 +3043,11 @@ public class MainActivity extends PluginManager
      */
     private void onDisconnect()
     {
+        if (!isDestroyed())
+        {
+            resumingConnection = false;
+            serviceAfterReconnect = ObdProt.OBD_SVC_NONE;
+        }
         resetElmStatusTracking();
         // handle further initialisations
         setMode(MODE.OFFLINE);
@@ -2983,7 +3140,11 @@ public class MainActivity extends PluginManager
         homeConnectionToggle = findViewById(R.id.home_connection_toggle);
         homeConnectionToggle.setOnClickListener(v -> toggleConnection());
         homeDemo = findViewById(R.id.home_demo);
-        homeDemo.setOnClickListener(v -> setMode(MODE.DEMO));
+        homeDemo.setOnClickListener(v ->
+        {
+            resumingConnection = false;
+            setMode(MODE.DEMO);
+        });
         updateHomePanel();
     }
 
@@ -3046,6 +3207,7 @@ public class MainActivity extends PluginManager
      */
     private void toggleConnection()
     {
+        resumingConnection = false;
         if (mode == MODE.OFFLINE)
         {
             setMode(MODE.ONLINE);
