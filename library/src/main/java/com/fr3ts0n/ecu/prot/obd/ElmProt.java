@@ -1163,6 +1163,9 @@ public class ElmProt
 
 	/** simulated vehicle which provides coherent data for the demo mode */
 	private final DemoVehicle demoVehicle = new DemoVehicle();
+	/** service the demo has sent the trouble codes for (once per opening of the list) */
+	private int demoCodesSentFor = OBD_SVC_NONE;
+
 	/** start time of the demo (for the simulated vehicle) */
 	private long demoStartMs;
 
@@ -1207,12 +1210,27 @@ public class ElmProt
 				
 				while (runDemo)
 				{
+					if (service != demoCodesSentFor && demoCodesSentFor != OBD_SVC_NONE
+					    && service != OBD_SVC_READ_CODES && service != OBD_SVC_PENDINGCODES
+					    && service != OBD_SVC_PERMACODES)
+					{
+						// left the list: send the codes again when it is opened again
+						demoCodesSentFor = OBD_SVC_NONE;
+					}
 					switch (service)
 					{
 						// read any kinds of trouble codes
 						case OBD_SVC_READ_CODES:
 						case OBD_SVC_PENDINGCODES:
 						case OBD_SVC_PERMACODES:
+							// a vehicle answers once per request: send the codes once per
+							// opening of the list (re-sending them made the list flicker)
+							if (demoCodesSentFor == service)
+							{
+								Thread.sleep(500);
+								break;
+							}
+							demoCodesSentFor = service;
 							// simulate 12 TCs set as multy line response
 							// number of codes = 12 + MIL ON
 							handleTelegram("41018C000000".toCharArray());

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- main panel: landscape (car mount, like the tablet) -->
+    <!-- main panel: landscape (car mount, like the tablet): everything on one screen -->
     <integer name="panel_tiles_per_row">4</integer>
-    <dimen name="panel_gauge_height">124dp</dimen>
-    <dimen name="panel_tile_value_size">20sp</dimen>
+    <dimen name="panel_gauge_height">104dp</dimen>
+    <dimen name="panel_tile_value_size">18sp</dimen>
+    <dimen name="panel_tile_min_height">58dp</dimen>
 </resources>
