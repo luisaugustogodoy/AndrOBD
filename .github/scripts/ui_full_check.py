@@ -130,7 +130,7 @@ def _dumpsys_nodes():
             stack.pop()
         pl, pt, pvis, pbar = (stack[-1][1], stack[-1][2], stack[-1][3], stack[-1][4]) if stack else (0, 0, True, False)
         l, t, r, b = (int(m.group(i)) for i in range(4, 8))
-        rid = m.group(8) or ""
+        rid = (m.group(8) or "").rstrip("}")
         vis = pvis and m.group(3) == "V"
         bar = pbar or any(rid.endswith(":id/" + i) for i in BAR_IDS)
         stack.append((indent, pl + l, pt + t, vis, bar))
@@ -595,6 +595,10 @@ def part_live_data():
             step(name, wait=6, expect=expect)
             back()
             step("back_from_" + name, expect="MainActivity")
+            # the selection stays open after the chart etc.: close it for the next action
+            back()
+            if is_home():
+                tap_by(view_id="home_tile_live_data", wait=5)
     if selection_action("Filter selected"):
         all_nodes = step("filtered_list", wait=3, expect="MainActivity")
         back()
