@@ -544,8 +544,8 @@ def part_demo():
     if n:
         tap(n)
     all_nodes = step("home_demo_running", wait=5, expect="MainActivity", views=("nav_panel",))
-    elm = find(all_nodes, view_id="home_elm_state")
-    check("ELM line says Demo", elm is not None and elm["text"] == "Demo", elm["text"] if elm else "")
+    elm = elm_state(all_nodes)
+    check("ELM line says Demo", elm == "Demo", elm)
 
 
 def tap_xy(x, y, wait=2.0):
@@ -562,6 +562,32 @@ def dash_button(view_id, column):
     tap_xy(1080 * (column * 2 + 1) / 6, nav[1] - 66, wait=2)
 
 
+def panel_log():
+    """
+    Last state line of the panel. While data comes in, the panel changes all the time and
+    uiautomator (which waits for a quiet screen) cannot read it; the app logs it every 5 s.
+    """
+    time.sleep(6)
+    out = adb("shell", "logcat", "-d", "-s", "AndrOBD.panel:I")
+    lines = [l for l in out.splitlines() if "panel: title=" in l]
+    line = lines[-1].split("panel: ", 1)[1] if lines else ""
+    log("   " + line[:400])
+    fields = {}
+    for part in line.split(" | "):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            fields[k.strip()] = v.strip()
+    return fields
+
+
+def elm_state(all_nodes):
+    """text of the connection state: from the screen, or from the log of the panel"""
+    n = find(all_nodes, view_id="home_elm_state")
+    if n and n["text"]:
+        return n["text"]
+    return panel_log().get("elm", "")
+
+
 def menu_from_engine(entry, submenu=None):
     """the menu is in the toolbar of the lists (the panel has none): open it from the engine list"""
     ensure_home()
@@ -575,23 +601,24 @@ def tiles_with_numbers(all_nodes):
 
 
 def panel_checks(name, title):
-    all_nodes = step(name, wait=10, expect="MainActivity", views=("nav_panel", "panel_tiles"))
-    t = find(all_nodes, view_id="panel_title")
-    check("panel title " + title, t is not None and t["text"] == title, t["text"] if t else "")
-    values, numbers = tiles_with_numbers(all_nodes)
-    check("tiles show values", len(numbers) >= max(1, len(values) // 2),
-          "%d of %d tiles: %s" % (len(numbers), len(values), " | ".join(values)))
-    status = find(all_nodes, view_id="panel_status")
-    log("   status: " + (status["text"] if status else "?"))
-    return all_nodes
+    all_nodes = step(name, wait=4, expect="MainActivity", views=("nav_panel", "panel_tiles"))
+    state = panel_log()
+    check("panel title " + title, state.get("title") == title, state.get("title", "no panel log"))
+    tiles = [t.strip() for t in state.get("tiles", "").split(",") if t.strip()]
+    with_numbers = [t for t in tiles if re.search(r"\d", t.split(" ", 1)[-1])]
+    check("tiles show values", len(tiles) > 0 and len(with_numbers) >= len(tiles) // 2,
+          state.get("tiles", ""))
+    log("   gauges: " + state.get("gauges", "") + " / status: " + state.get("status", ""))
+    return all_nodes, state
 
 
 def part_panel():
     ensure_home()
     panel_checks("panel_civic_demo", "Civic 1.8 LXS")
     # long press on a tile: choose another value
-    tile = find(nodes(), view_id="panel_tile_value")
+    tile = find(nodes(), view_id="panel_tiles")
     if check("a tile to long press", tile is not None):
+        tile = {"l": tile["l"], "r": (tile["l"] + tile["r"]) // 2, "t": tile["t"], "b": tile["t"] + 150}
         long_press(tile)
         time.sleep(2)
         step("panel_choose_value_dialog", layout_ids=())
@@ -615,14 +642,11 @@ def part_tiguan():
     step("vehicle_choice", layout_ids=())
     tap_by(prefix="VW Tiguan", wait=2)
     back()
-    all_nodes = panel_checks("panel_tiguan_demo", "Tiguan 2.0 TSI")
-    sub = find(all_nodes, view_id="panel_subtitle")
-    check("Tiguan subtitle", sub is not None and "EA888" in sub["text"], sub["text"] if sub else "")
-    labels = " | ".join(n["text"] for n in all_nodes if n["id"].endswith(":id/panel_tile_label"))
-    for wanted in ("RAIL PRESSURE", "STFT BANK 1", "LTFT BANK 1"):
-        check("Tiguan tile " + wanted, wanted in labels, labels)
-    gauges = [n["desc"] for n in all_nodes if "panel_gauge" in n["id"]]
-    check("boost gauge", "Turbo / boost" in gauges, " | ".join(gauges))
+    all_nodes, state = panel_checks("panel_tiguan_demo", "Tiguan 2.0 TSI")
+    for wanted in ("rail_pressure", "stft", "ltft", "coolant", "battery"):
+        check("Tiguan tile " + wanted, wanted + " " in state.get("tiles", ""), state.get("tiles", ""))
+    gauges = state.get("gauges", "")
+    check("boost gauge with a value", re.search(r"boost -?\d", gauges) is not None, gauges)
     rotate(True)
     panel_checks("panel_tiguan_landscape", "Tiguan 2.0 TSI")
     rotate(False)
@@ -630,11 +654,12 @@ def part_tiguan():
     # misfire counts per cylinder (the demo has them, cylinder 3 misfires)
     tap_by(view_id="nav_misfire", wait=3)
     all_nodes = step("misfire_screen", wait=12, expect="MainActivity")
-    header = find(all_nodes, view_id="list_header")
-    check("misfire counts read", header is not None and "counted" in header["text"],
-          header["text"] if header else "no header")
-    texts = " | ".join(n["text"] for n in all_nodes if n["text"])
-    check("misfire count of cylinder 3 listed", "Cylinder 3" in texts, texts[:400])
+    out = adb("shell", "logcat", "-d", "-s", "AndrOBD.misfire:I")
+    lines = [l.split("misfire: ", 1)[1] for l in out.splitlines() if "misfire: " in l]
+    last = lines[-1] if lines else ""
+    log("   " + last[:500])
+    check("misfire counts read (Mode 06)", last.startswith("SUPPORTED"), last[:200])
+    check("misfire count of cylinder 3 listed", "Cylinder 3" in last, last[:400])
     back()
     step("back_from_misfire_is_panel", expect="MainActivity", views=("nav_panel",))
     tap_by(view_id="panel_status_line", wait=3)
@@ -741,9 +766,8 @@ def part_menu_entries():
         step("night_mode_engine_list", wait=8, expect="MainActivity", layout_ids=())
         ensure_home()
         all_nodes = step("night_mode", wait=3, expect="MainActivity", views=("nav_panel",))
-        elm = find(all_nodes, view_id="home_elm_state")
-        check("demo keeps running after day/night", elm is not None and elm["text"] == "Demo",
-              elm["text"] if elm else "")
+        elm = elm_state(all_nodes)
+        check("demo keeps running after day/night", elm == "Demo", elm)
         check("no ECU question after day/night", find(all_nodes, prefix="Select ECU") is None)
         ensure_home()
         tap_by(view_id="nav_engine", wait=3)
@@ -751,9 +775,8 @@ def part_menu_entries():
         step("day_mode_again_in_live_data", wait=8, expect="MainActivity", layout_ids=())
         ensure_home()
         all_nodes = step("day_mode_home", wait=2, expect="MainActivity", views=("nav_panel",))
-        elm = find(all_nodes, view_id="home_elm_state")
-        check("demo keeps running after the second switch", elm is not None and elm["text"] == "Demo",
-              elm["text"] if elm else "")
+        elm = elm_state(all_nodes)
+        check("demo keeps running after the second switch", elm == "Demo", elm)
     if menu_from_engine("Save measurement"):
         step("save_measurement", wait=5)
         if PKG not in top_activity():
@@ -841,9 +864,8 @@ def part_leave_and_return():
     check("home key leaves the app", PKG not in top_activity(), top_activity())
     launch()
     all_nodes = step("returned_to_app", wait=3, expect="MainActivity", views=("nav_panel",))
-    elm = find(all_nodes, view_id="home_elm_state")
-    check("demo still running after return", elm is not None and elm["text"] == "Demo",
-          elm["text"] if elm else "")
+    elm = elm_state(all_nodes)
+    check("demo still running after return", elm == "Demo", elm)
 
 
 def part_stop():
@@ -854,9 +876,8 @@ def part_stop():
     if toggle:
         tap(toggle)
     all_nodes = step("stopped", wait=4, expect="MainActivity", views=("nav_panel",))
-    elm = find(all_nodes, view_id="home_elm_state")
-    check("ELM line says Disconnected", elm is not None and elm["text"] == "Disconnected",
-          elm["text"] if elm else "")
+    elm = elm_state(all_nodes)
+    check("ELM line says Disconnected", elm == "Disconnected", elm)
 
 
 def part_start_uses_bluetooth():

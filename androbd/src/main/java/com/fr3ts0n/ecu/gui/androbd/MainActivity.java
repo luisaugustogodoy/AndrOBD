@@ -94,6 +94,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.Timer;
@@ -376,11 +377,11 @@ public class MainActivity extends PluginManager
     /**
      * Home screen: start/stop button
      */
-    private Button homeConnectionToggle = null;
+    private TextView homeConnectionToggle = null;
     /**
      * Home screen: demo button
      */
-    private Button homeDemo = null;
+    private TextView homeDemo = null;
     /**
      * Shows the pending ELM state if it persisted for the whole grace time
      */
@@ -3476,7 +3477,28 @@ public class MainActivity extends PluginManager
         }
         header.setText(text);
         header.setVisibility(View.VISIBLE);
+
+        // what the screen shows, for the log of the app (and the emulator test)
+        StringBuilder counts = new StringBuilder();
+        for (int i = 0; i < mMisfireAdapter.getCount(); i++)
+        {
+            Object item = mMisfireAdapter.getItem(i);
+            if (item instanceof EcuDataPv)
+            {
+                counts.append(((EcuDataPv) item).get(EcuDataPv.FID_DESCRIPT)).append(" = ")
+                      .append(((EcuDataPv) item).get(EcuDataPv.FID_VALUE)).append("; ");
+            }
+        }
+        String state = ObdProt.getMisfireSupport() + " | " + counts;
+        if (!state.equals(lastMisfireLog))
+        {
+            lastMisfireLog = state;
+            android.util.Log.i("AndrOBD.misfire", "misfire: " + state);
+        }
     }
+
+    /** last line about the misfire screen in the log */
+    private String lastMisfireLog = "";
 
     /**
      * Charts of the main values of the panel (engine speed, speed, manifold pressure, load,
@@ -3491,19 +3513,19 @@ public class MainActivity extends PluginManager
         }
         // all sensors which delivered something
         mPidAdapter.setPvList(ObdProt.PidPvs);
-        String[] wanted = {"engine_speed", "vehicle_speed", "intake_manifold_pressure",
-                           "engine_load_calculated", "engine_coolant_temperature"};
+        List<String> wanted = Arrays.asList("engine_speed", "vehicle_speed",
+                                            "intake_manifold_pressure", "engine_load_calculated",
+                                            "engine_coolant_temperature");
+        // by name: the list can hold copies of the data items (one per ECU)
         ArrayList<Integer> positions = new ArrayList<>();
-        for (String mnemonic : wanted)
+        for (int pos = 0; pos < mPidAdapter.getCount(); pos++)
         {
-            EcuDataItem item = EcuDataItems.byMnemonic.get(mnemonic);
-            if (item != null && item.pv != null)
+            Object item = mPidAdapter.getItem(pos);
+            if (item instanceof EcuDataPv
+                && wanted.contains(String.valueOf(((EcuDataPv) item).get(EcuDataPv.FID_MNEMONIC)))
+                && ((EcuDataPv) item).get(ObdItemAdapter.FID_DATA_SERIES) != null)
             {
-                int pos = mPidAdapter.getPosition(item.pv);
-                if (pos >= 0)
-                {
-                    positions.add(pos);
-                }
+                positions.add(pos);
             }
         }
         if (positions.isEmpty())

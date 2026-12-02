@@ -56,7 +56,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:textColor="@color/panel_text_dim"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -95,9 +95,11 @@
                 android:layout_marginTop="4dp"
                 android:orientation="horizontal">
 
-                <Button
+                <TextView
                     android:id="@+id/home_demo"
-                    style="?android:attr/borderlessButtonStyle"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
                     android:layout_width="wrap_content"
                     android:layout_height="34dp"
                     android:layout_marginEnd="6dp"
@@ -111,9 +113,11 @@
                     android:textColor="#FF9BB8F5"
                     android:textSize="13sp" />
 
-                <Button
+                <TextView
                     android:id="@+id/home_connection_toggle"
-                    style="?android:attr/borderlessButtonStyle"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
                     android:layout_width="wrap_content"
                     android:layout_height="34dp"
                     android:background="@drawable/panel_connect_bg"

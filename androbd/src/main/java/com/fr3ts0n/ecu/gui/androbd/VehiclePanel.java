@@ -357,10 +357,15 @@ class VehiclePanel
 		{
 			Reading reading = render(tiles[i]);
 			TileViews views = tileViews.get(i);
-			views.value.setText(reading.value);
-			views.unit.setText(reading.unit);
-			views.sub.setText(reading.sub);
-			views.sub.setVisibility(reading.sub.isEmpty() ? View.GONE : View.VISIBLE);
+			// only what changed: every change is redrawn and announced to accessibility services
+			setIfChanged(views.value, reading.value);
+			setIfChanged(views.unit, reading.unit);
+			setIfChanged(views.sub, reading.sub);
+			int subVisibility = reading.sub.isEmpty() ? View.GONE : View.VISIBLE;
+			if (views.sub.getVisibility() != subVisibility)
+			{
+				views.sub.setVisibility(subVisibility);
+			}
 			if (reading.alert != views.alertShown)
 			{
 				views.alertShown = reading.alert;
@@ -369,10 +374,54 @@ class VehiclePanel
 			}
 		}
 		TextView updated = activity.findViewById(R.id.panel_updated);
-		updated.setText(lastDataMs == 0 ? activity.getString(R.string.panel_updated, "--:--:--")
-		                                : activity.getString(R.string.panel_updated,
-		                                    DateFormat.getTimeInstance(DateFormat.MEDIUM)
-		                                              .format(new Date(lastDataMs))));
+		setIfChanged(updated, lastDataMs == 0
+		                      ? activity.getString(R.string.panel_updated, "--:--:--")
+		                      : activity.getString(R.string.panel_updated,
+		                                           DateFormat.getTimeInstance(DateFormat.MEDIUM)
+		                                                     .format(new Date(lastDataMs))));
+		logState(nowMs);
+	}
+
+	private static void setIfChanged(TextView view, String text)
+	{
+		if (!text.contentEquals(view.getText()))
+		{
+			view.setText(text);
+		}
+	}
+
+	/** time of the last state line in the log */
+	private long lastLogMs = 0;
+
+	/**
+	 * Write what the panel shows to the log every 5 s: helps to find problems in the car
+	 * (log of the app) and lets the emulator test read the panel, which never stops changing.
+	 */
+	private void logState(long nowMs)
+	{
+		if (nowMs - lastLogMs < 5000)
+		{
+			return;
+		}
+		lastLogMs = nowMs;
+		StringBuilder line = new StringBuilder("panel: title=")
+			.append(activity.getString(profile.titleRes)).append(" | gauges=");
+		for (int i = 0; i < gaugeViews.length; i++)
+		{
+			line.append(i > 0 ? ", " : "").append(gauges[i].id).append(' ')
+			    .append(gaugeViews[i].getValueString());
+		}
+		line.append(" | tiles=");
+		for (int i = 0; i < tileViews.size(); i++)
+		{
+			line.append(i > 0 ? ", " : "").append(tiles[i].id).append(' ')
+			    .append(tileViews.get(i).value.getText());
+		}
+		TextView status = activity.findViewById(R.id.panel_status);
+		TextView elm = activity.findViewById(R.id.home_elm_state);
+		line.append(" | elm=").append(elm != null ? elm.getText() : "")
+		    .append(" | status=").append(status != null ? status.getText() : "");
+		android.util.Log.i("AndrOBD.panel", line.toString());
 	}
 
 	/**

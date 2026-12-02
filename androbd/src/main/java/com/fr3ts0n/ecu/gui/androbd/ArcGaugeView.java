@@ -127,7 +127,23 @@ public class ArcGaugeView extends View
 		float radius = size / 2 - stroke / 2;
 		bounds.set(cx - radius, top, cx + radius, top + 2 * radius);
 
-		canvas.drawText(label.toUpperCase(), pad, pad + 11 * density, labelText);
+		// a long name: smaller, and shortened if it still does not fit
+		String name = label.toUpperCase();
+		float available = getWidth() - 2 * pad;
+		labelText.setTextSize(11 * density);
+		while (labelText.measureText(name) > available && labelText.getTextSize() > 8 * density)
+		{
+			labelText.setTextSize(labelText.getTextSize() - 0.5f * density);
+		}
+		while (name.length() > 3 && labelText.measureText(name + "…") > available)
+		{
+			name = name.substring(0, name.length() - 1);
+		}
+		if (!name.equals(label.toUpperCase()))
+		{
+			name = name.trim() + "…";
+		}
+		canvas.drawText(name, pad, pad + 11 * density, labelText);
 		canvas.drawArc(bounds, START_ANGLE, SWEEP, false, track);
 
 		if (!Double.isNaN(value))
