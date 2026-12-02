@@ -266,6 +266,35 @@ def dismiss_system_dialogs():
         time.sleep(2)
 
 
+TRACE_DONE = [False]
+
+
+def anr_trace():
+    """the stack of the main thread at the freeze (Android writes it to /data/anr)"""
+    if TRACE_DONE[0]:
+        return
+    TRACE_DONE[0] = True
+    adb("root")
+    time.sleep(5)
+    adb("wait-for-device", timeout=60)
+    files = [f for f in adb("shell", "ls", "-t", "/data/anr").split() if f.startswith("anr")]
+    log("   ANR files: " + " ".join(files[:5]))
+    if not files:
+        return
+    text = adb("shell", "cat", "/data/anr/" + files[0], timeout=120)
+    with open(os.path.join(OUT, "anr_trace.txt"), "w") as f:
+        f.write(text)
+    m = re.search(r'\n"main".*?\n\n', text, re.S)
+    log("   main thread at the freeze:")
+    for line in (m.group(0) if m else text[:3000]).splitlines()[:60]:
+        log("      " + line)
+    # the other threads which hold or wait for a lock
+    for block in re.findall(r'\n"[^"]+".*?\n\n', text, re.S):
+        if ("waiting to lock" in block or "locked <" in block) and "fr3ts0n" in block:
+            for line in block.splitlines()[:25]:
+                log("      " + line)
+
+
 def health():
     """no crash and no ANR of the app since the last check, crash screen not shown"""
     crash = adb("shell", "logcat", "-b", "crash", "-d")
@@ -280,6 +309,7 @@ def health():
     if len(anrs) > ANR_SEEN[0]:
         check("no ANR", False, anrs[-1][:300])
         ANR_SEEN[0] = len(anrs)
+        anr_trace()
     top = top_activity()
     check("no crash report screen", "CrashReport" not in top, top)
     return top

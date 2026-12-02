@@ -21,6 +21,8 @@ package com.fr3ts0n.ecu.gui.androbd;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.PorterDuff;
+import android.os.Handler;
+import android.os.Looper;
 import android.preference.PreferenceManager;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -90,6 +92,13 @@ class ObdItemAdapter extends ArrayAdapter<Object>
     /** the list shows only selected positions (see filterPositions), do not rebuild it */
     private boolean selectionFilterActive = false;
 
+    /**
+     * Sensors which delivered a valid value since the list was opened. They stay in the list,
+     * even if a value is out of its limits for a moment: rows must not come and go all the time
+     * (rebuilding the list several times a second made the app freeze on the emulator).
+     */
+    private final Set<Object> everValid = Collections.newSetFromMap(new IdentityHashMap<>());
+
 
     public ObdItemAdapter(Context context, int resource, PvList pvs)
     {
@@ -106,8 +115,12 @@ class ObdItemAdapter extends ArrayAdapter<Object>
      * @param pvs process variable list
      */
     @SuppressWarnings("unchecked")
-    public synchronized void setPvList(PvList pvs)
+    public void setPvList(PvList pvs)
     {
+        if (pvs != this.pvs)
+        {
+            everValid.clear();
+        }
         this.pvs = pvs;
         selectionFilterActive = false;
         // get set to be displayed (filtered with preferences */
@@ -157,7 +170,13 @@ class ObdItemAdapter extends ArrayAdapter<Object>
     @SuppressWarnings("unchecked")
     private Collection<Object> getShownItems(PvList pvs)
     {
-        Collection<Object> items = getPreferredItems(pvs);
+        // copy under the lock of the list only: never hold it while a single sensor is read,
+        // the data thread takes the locks in the other order (sensor, then list)
+        Collection<Object> items;
+        synchronized (pvs)
+        {
+            items = new ArrayList<Object>(getPreferredItems(pvs));
+        }
         if (listsValidSensorsOnly())
         {
             items = validOnly(items);
@@ -166,15 +185,17 @@ class ObdItemAdapter extends ArrayAdapter<Object>
     }
 
     /**
-     * @return the sensors of the collection which deliver a valid value
+     * @return the sensors of the collection which deliver (or delivered) a valid value
      */
-    private static Collection<Object> validOnly(Collection<?> items)
+    private Collection<Object> validOnly(Collection<?> items)
     {
         ArrayList<Object> valid = new ArrayList<>();
         for (Object item : items)
         {
-            if (!(item instanceof EcuDataPv) || ((EcuDataPv) item).hasValidValue())
+            if (!(item instanceof EcuDataPv) || everValid.contains(item)
+                || ((EcuDataPv) item).hasValidValue())
             {
+                everValid.add(item);
                 valid.add(item);
             }
         }
@@ -187,7 +208,7 @@ class ObdItemAdapter extends ArrayAdapter<Object>
      *
      * @return true if the list was rebuilt
      */
-    public synchronized boolean refreshShownSensors()
+    public boolean refreshShownSensors()
     {
         if (pvs == null || selectionFilterActive || getClass() != ObdItemAdapter.class)
         {
@@ -197,7 +218,10 @@ class ObdItemAdapter extends ArrayAdapter<Object>
         Set<Object> shown = Collections.newSetFromMap(new IdentityHashMap<>());
         shown.addAll(getShownItems(pvs));
         Set<Object> all = Collections.newSetFromMap(new IdentityHashMap<>());
-        all.addAll(pvs.values());
+        synchronized (pvs)
+        {
+            all.addAll(pvs.values());
+        }
         Set<Object> current = Collections.newSetFromMap(new IdentityHashMap<>());
         for (int i = 0; i < getCount(); i++)
         {
@@ -439,16 +463,42 @@ class ObdItemAdapter extends ArrayAdapter<Object>
 
     }
 
+    /** list changes are done on the main thread only */
+    private final transient Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    /**
+     * The list of sensors changed. This comes from the data thread, which holds the lock of the
+     * sensor list. Changing the shown list from there waited for the lock of this adapter, while
+     * the main thread held that one and waited for the sensor list: the app froze for good
+     * ("isn't responding", found by the emulator walk). Android also allows list changes on the
+     * main thread only. So the change is handed over to the main thread.
+     */
     @Override
-    public void pvChanged(PvChangeEvent event)
+    public void pvChanged(final PvChangeEvent event)
+    {
+        if (Looper.myLooper() == Looper.getMainLooper())
+        {
+            applyListChange(event);
+        } else
+        {
+            mainHandler.post(() -> applyListChange(event));
+        }
+    }
+
+    private void applyListChange(PvChangeEvent event)
     {
         // handle data list updates
         switch (event.getType())
         {
             case PvChangeEvent.PV_ADDED:
                 PvList pvList = (PvList)event.getSource();
+                ArrayList<Object> items;
+                synchronized (pvList)
+                {
+                    items = new ArrayList<Object>(pvList.values());
+                }
                 clear();
-                addAll(listsValidSensorsOnly() ? validOnly(pvList.values()) : pvList.values());
+                addAll(listsValidSensorsOnly() ? validOnly(items) : items);
                 break;
 
             case PvChangeEvent.PV_DELETED:

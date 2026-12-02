@@ -2302,12 +2302,23 @@ public class MainActivity extends PluginManager
      * Sensors which got their first valid value appear in the list, sensors which lost it go.
      * Called regularly while the list of the live data is shown.
      */
+    /** time of the last check of the sensor list */
+    private long sensorListChecked_ms = 0;
+    /** the sensor list is checked at most this often */
+    private static final long SENSOR_LIST_CHECK_MS = 1000;
+
     private void refreshSensorList()
     {
         if (currDataAdapter != mPidAdapter || obdService != ObdProt.OBD_SVC_DATA)
         {
             return;
         }
+        long now = System.currentTimeMillis();
+        if (now - sensorListChecked_ms < SENSOR_LIST_CHECK_MS)
+        {
+            return;
+        }
+        sensorListChecked_ms = now;
         // do not change the list while the user selects sensors
         if (getListView().getCheckedItemCount() > 0)
         {

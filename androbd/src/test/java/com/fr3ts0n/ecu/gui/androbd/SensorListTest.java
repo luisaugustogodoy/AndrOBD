@@ -155,4 +155,16 @@ public class SensorListTest
 		assertFalse("the user's selection stays", adapter.refreshShownSensors());
 		assertEquals(1, adapter.getCount());
 	}
+
+	@Test
+	public void sensorStaysListedWhenItsValueIsOutOfRangeForAMoment()
+	{
+		answer(rpm, 1700f);
+		ObdItemAdapter adapter = new ObdItemAdapter(app, R.layout.obd_item, list);
+		assertEquals(1, adapter.getCount());
+		// a short spike out of the limits must not make the row disappear (and the list churn)
+		answer(rpm, 99_999_999f);
+		assertFalse("no rebuild for a spike", adapter.refreshShownSensors());
+		assertEquals(1, adapter.getCount());
+	}
 }
