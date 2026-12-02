@@ -3528,37 +3528,16 @@ public class MainActivity extends PluginManager
     {
         if (mode == MODE.OFFLINE || ObdProt.PidPvs.isEmpty())
         {
+            chartDiagnosis = "mode " + mode + ", " + ObdProt.PidPvs.size() + " PIDs known";
             Toast.makeText(this, R.string.charts_connect_first, Toast.LENGTH_SHORT).show();
             return;
         }
-        // all sensors which delivered something
-        mPidAdapter.setPvList(ObdProt.PidPvs);
-        List<String> wanted = Arrays.asList("engine_speed", "vehicle_speed",
-                                            "intake_manifold_pressure", "engine_load_calculated",
-                                            "engine_coolant_temperature");
-        // by name: the list can hold copies of the data items (one per ECU)
-        ArrayList<Integer> positions = new ArrayList<>();
-        for (int pos = 0; pos < mPidAdapter.getCount(); pos++)
-        {
-            Object item = mPidAdapter.getItem(pos);
-            if (item instanceof EcuDataPv
-                && wanted.contains(String.valueOf(((EcuDataPv) item).get(EcuDataPv.FID_MNEMONIC)))
-                && ((EcuDataPv) item).get(ObdItemAdapter.FID_DATA_SERIES) != null)
-            {
-                positions.add(pos);
-            }
-        }
-        android.util.Log.i("AndrOBD.panel", "charts: " + positions.size() + " of "
-                           + mPidAdapter.getCount() + " sensors, PIDs known " + ObdProt.PidPvs.size());
-        if (positions.isEmpty())
+        int[] selected = panelChartPositions();
+        android.util.Log.i("AndrOBD.panel", "charts: " + chartDiagnosis);
+        if (selected.length == 0)
         {
             Toast.makeText(this, R.string.charts_connect_first, Toast.LENGTH_SHORT).show();
             return;
-        }
-        int[] selected = new int[positions.size()];
-        for (int i = 0; i < selected.length; i++)
-        {
-            selected[i] = positions.get(i);
         }
         ChartActivity.setAdapter(mPidAdapter);
         Intent intent = new Intent(this, ChartActivity.class);
@@ -3566,6 +3545,50 @@ public class MainActivity extends PluginManager
         intent.putExtra(ChartActivity.LIVE_UPDATE, Set.of(MODE.ONLINE, MODE.DEMO).contains(getMode()));
         startActivityForResult(intent, REQUEST_GRAPH_DISPLAY_DONE);
         dataViewMode = DATA_VIEW_MODE.CHART;
+    }
+
+    /** what the last search for the chart values found (log, tests) */
+    String chartDiagnosis = "";
+
+    /**
+     * @return positions in the list of the live data of the values the panel charts
+     */
+    int[] panelChartPositions()
+    {
+        // all sensors which delivered something
+        mPidAdapter.setPvList(ObdProt.PidPvs);
+        List<String> wanted = Arrays.asList("engine_speed", "vehicle_speed",
+                                            "intake_manifold_pressure", "engine_load_calculated",
+                                            "engine_coolant_temperature");
+        // by name: the list can hold copies of the data items (one per ECU)
+        ArrayList<Integer> positions = new ArrayList<>();
+        StringBuilder seen = new StringBuilder();
+        for (int pos = 0; pos < mPidAdapter.getCount(); pos++)
+        {
+            Object item = mPidAdapter.getItem(pos);
+            if (item instanceof EcuDataPv)
+            {
+                EcuDataPv pv = (EcuDataPv) item;
+                String mnemonic = String.valueOf(pv.get(EcuDataPv.FID_MNEMONIC));
+                boolean series = pv.get(ObdItemAdapter.FID_DATA_SERIES) != null;
+                if (seen.length() < 300)
+                {
+                    seen.append(mnemonic).append(series ? "+" : "-").append(' ');
+                }
+                if (wanted.contains(mnemonic) && series)
+                {
+                    positions.add(pos);
+                }
+            }
+        }
+        chartDiagnosis = positions.size() + " of " + mPidAdapter.getCount()
+                         + " listed, " + ObdProt.PidPvs.size() + " known: " + seen;
+        int[] selected = new int[positions.size()];
+        for (int i = 0; i < selected.length; i++)
+        {
+            selected[i] = positions.get(i);
+        }
+        return selected;
     }
 
     /**

@@ -213,9 +213,14 @@ public class LaunchSmokeTest
 				{
 					// forget what was started before
 				}
-				main.onActivity(a -> a.findViewById(R.id.nav_charts).performClick());
+				final String[] diagnosis = {""};
+				main.onActivity(a ->
+				{
+					a.findViewById(R.id.nav_charts).performClick();
+					diagnosis[0] = a.chartDiagnosis;
+				});
 				Intent chart = nextStartedActivity();
-				assertNotNull("the charts were not opened", chart);
+				assertNotNull("the charts were not opened: " + diagnosis[0], chart);
 				assertEquals(ChartActivity.class.getName(), chart.getComponent().getClassName());
 				assertTrue("no values for the chart",
 				           chart.getIntArrayExtra(ChartActivity.POSITIONS).length > 0);
