@@ -1,0 +1,314 @@
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.7.0-bin.zip
+..............10%..............20%...............30%..............40%..............50%...............60%..............70%..............80%...............90%..............100%
+
+Welcome to Gradle 9.7.0!
+
+Here are the highlights of this release:
+ - Isolated Projects graduates to incubating
+ - Broader Configuration Cache compatibility
+ - More source locations in problem reports
+
+For more details see https://docs.gradle.org/9.7.0/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :androbd:preBuild UP-TO-DATE
+> Task :androbd:preDebugBuild UP-TO-DATE
+> Task :androbd:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :library:processResources
+> Task :androbd:generateDebugBuildConfig
+> Task :androbd:generateDebugResValues
+> Task :androbd:generateDebugResources
+> Task :androbd:packageDebugResources
+> Task :plugin:preBuild UP-TO-DATE
+> Task :plugin:preDebugBuild UP-TO-DATE
+> Task :plugin:processDebugNavigationResources
+
+> Task :library:compileJava
+Note: /home/runner/work/AndrOBD/AndrOBD/library/src/main/java/com/fr3ts0n/pvs/io/PvXMLHandler.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :androbd:processDebugNavigationResources
+> Task :library:classes
+> Task :library:jar
+> Task :plugin:generateDebugBuildConfig
+> Task :plugin:generateDebugResValues
+> Task :plugin:generateDebugResources
+> Task :plugin:packageDebugResources
+> Task :plugin:parseDebugLocalResources
+> Task :androbd:parseDebugLocalResources
+> Task :plugin:generateDebugRFile
+> Task :androbd:generateDebugRFile
+> Task :plugin:compileDebugKotlin NO-SOURCE
+> Task :plugin:javaPreCompileDebug
+> Task :androbd:javaPreCompileDebug
+> Task :androbd:generateDebugAssets UP-TO-DATE
+> Task :plugin:generateDebugAssets UP-TO-DATE
+> Task :plugin:mergeDebugAssets
+> Task :androbd:mergeDebugAssets
+> Task :androbd:compressDebugAssets
+
+> Task :plugin:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :androbd:generateDebugGlobalSynthetics
+> Task :plugin:processDebugJavaRes NO-SOURCE
+> Task :androbd:checkDebugDuplicateClasses
+> Task :plugin:bundleLibCompileToJarDebug
+> Task :androbd:compileDebugKotlin NO-SOURCE
+> Task :androbd:desugarDebugFileDependencies
+> Task :androbd:processDebugJavaRes NO-SOURCE
+
+> Task :androbd:compileDebugJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :androbd:mergeDebugJavaResource
+> Task :plugin:bundleLibRuntimeToJarDebug
+> Task :androbd:mergeLibDexDebug
+> Task :plugin:writeDebugAarMetadata
+> Task :androbd:checkDebugAarMetadata
+> Task :androbd:mapDebugSourceSetPaths
+> Task :androbd:compileDebugNavigationResources
+> Task :androbd:mergeDebugResources
+> Task :androbd:createDebugCompatibleScreenManifests
+> Task :androbd:extractDeepLinksDebug
+> Task :plugin:extractDeepLinksDebug
+> Task :plugin:processDebugManifest
+> Task :androbd:processDebugMainManifest
+> Task :androbd:processDebugManifest
+> Task :androbd:processDebugManifestForPackage
+> Task :plugin:mapDebugSourceSetPaths
+> Task :plugin:compileDebugLibraryResources
+> Task :androbd:processDebugResources
+> Task :androbd:dexBuilderDebug
+> Task :androbd:mergeProjectDexDebug
+> Task :androbd:mergeDebugJniLibFolders
+> Task :plugin:mergeDebugJniLibFolders
+> Task :plugin:mergeDebugNativeLibs NO-SOURCE
+> Task :plugin:copyDebugJniLibsProjectOnly
+> Task :androbd:mergeDebugNativeLibs NO-SOURCE
+> Task :androbd:stripDebugDebugSymbols NO-SOURCE
+> Task :androbd:validateSigningDebug
+> Task :androbd:writeDebugAppMetadata
+> Task :androbd:writeDebugSigningConfigVersions
+> Task :androbd:preReleaseBuild UP-TO-DATE
+> Task :androbd:mergeReleaseJniLibFolders
+> Task :plugin:preReleaseBuild UP-TO-DATE
+> Task :plugin:mergeReleaseJniLibFolders
+> Task :plugin:mergeReleaseNativeLibs NO-SOURCE
+> Task :plugin:copyReleaseJniLibsProjectOnly
+> Task :androbd:mergeReleaseNativeLibs NO-SOURCE
+> Task :androbd:stripReleaseDebugSymbols NO-SOURCE
+> Task :androbd:extractReleaseNativeSymbolTables NO-SOURCE
+> Task :androbd:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :plugin:generateReleaseBuildConfig
+> Task :plugin:generateReleaseResValues
+> Task :plugin:generateReleaseResources
+> Task :plugin:packageReleaseResources
+> Task :plugin:processReleaseNavigationResources
+> Task :plugin:parseReleaseLocalResources
+> Task :plugin:generateReleaseRFile
+> Task :plugin:compileReleaseKotlin NO-SOURCE
+> Task :plugin:javaPreCompileRelease
+
+> Task :plugin:compileReleaseJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :plugin:mergeReleaseGeneratedProguardFiles
+> Task :plugin:exportReleaseConsumerProguardFiles
+> Task :androbd:checkReleaseDuplicateClasses
+> Task :androbd:generateReleaseBuildConfig
+> Task :androbd:generateReleaseResValues
+> Task :androbd:generateReleaseResources
+> Task :androbd:packageReleaseResources
+> Task :androbd:processReleaseNavigationResources
+> Task :androbd:parseReleaseLocalResources
+> Task :androbd:generateReleaseRFile
+> Task :plugin:bundleLibCompileToJarRelease
+> Task :androbd:compileReleaseKotlin NO-SOURCE
+> Task :androbd:javaPreCompileRelease
+
+> Task :androbd:compileReleaseJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :plugin:prepareReleaseArtProfile
+> Task :androbd:mergeReleaseArtProfile
+> Task :plugin:writeReleaseAarMetadata
+> Task :androbd:checkReleaseAarMetadata
+> Task :androbd:mapReleaseSourceSetPaths
+> Task :androbd:compileReleaseNavigationResources
+> Task :androbd:mergeReleaseResources
+> Task :androbd:createReleaseCompatibleScreenManifests
+> Task :androbd:extractDeepLinksRelease
+> Task :plugin:extractDeepLinksRelease
+> Task :plugin:processReleaseManifest
+> Task :androbd:processReleaseMainManifest
+> Task :androbd:processReleaseManifest
+> Task :androbd:processReleaseManifestForPackage
+> Task :plugin:mapReleaseSourceSetPaths
+> Task :plugin:compileReleaseLibraryResources
+> Task :androbd:processReleaseResources
+> Task :plugin:bundleLibRuntimeToJarRelease
+> Task :androbd:expandReleaseArtProfileWildcards
+> Task :androbd:extractProguardFiles
+> Task :androbd:mergeReleaseGeneratedProguardFiles
+> Task :androbd:processReleaseJavaRes NO-SOURCE
+> Task :plugin:processReleaseJavaRes NO-SOURCE
+> Task :androbd:mergeReleaseJavaResource
+> Task :androbd:mergeReleaseStartupProfile
+> Task :androbd:mergeExtDexDebug
+> Task :androbd:minifyReleaseWithR8
+> Task :androbd:compileReleaseArtProfile
+> Task :androbd:generateReleaseAssets UP-TO-DATE
+> Task :plugin:generateReleaseAssets UP-TO-DATE
+> Task :plugin:mergeReleaseAssets
+> Task :androbd:mergeReleaseAssets
+> Task :androbd:compressReleaseAssets
+> Task :androbd:extractReleaseVersionControlInfo
+> Task :plugin:createFullJarRelease
+> Task :plugin:extractProguardFiles
+> Task :plugin:generateReleaseLintModel
+> Task :plugin:prepareLintJarForPublish
+> Task :androbd:packageDebug
+> Task :androbd:createDebugApkListingFileRedirect
+> Task :androbd:assembleDebug
+> Task :plugin:checkReleaseAarMetadata
+> Task :plugin:extractDeepLinksForAarRelease
+> Task :androbd:generateReleaseLintVitalReportModel
+> Task :plugin:mergeReleaseConsumerProguardFiles
+> Task :plugin:mergeReleaseJavaResource
+> Task :plugin:extractReleaseAnnotations
+> Task :plugin:syncReleaseLibJars
+> Task :plugin:bundleReleaseLocalLintAar
+> Task :plugin:writeReleaseLintModelMetadata
+> Task :plugin:generateReleaseLintVitalModel
+> Task :androbd:convertShrunkResourcesToBinaryRelease
+> Task :androbd:optimizeReleaseResources
+> Task :androbd:collectReleaseDependencies
+> Task :androbd:sdkReleaseDependencyData
+> Task :androbd:writeReleaseAppMetadata
+> Task :androbd:writeReleaseSigningConfigVersions
+> Task :plugin:checkDebugAarMetadata
+> Task :plugin:extractDebugAnnotations
+> Task :plugin:extractDeepLinksForAarDebug
+> Task :plugin:mergeDebugGeneratedProguardFiles
+> Task :plugin:mergeDebugConsumerProguardFiles
+> Task :plugin:prepareDebugArtProfile
+> Task :plugin:mergeDebugJavaResource
+> Task :plugin:syncDebugLibJars
+> Task :plugin:bundleDebugLocalLintAar
+> Task :androbd:bundleDebugClassesToCompileJar
+> Task :androbd:preDebugAndroidTestBuild SKIPPED
+> Task :androbd:generateDebugAndroidTestResValues
+> Task :plugin:createFullJarDebug
+> Task :plugin:writeDebugLintModelMetadata
+> Task :androbd:generateDebugAndroidTestLintModel
+> Task :plugin:generateDebugLintModel
+> Task :androbd:generateDebugLintReportModel
+> Task :androbd:preDebugUnitTestBuild UP-TO-DATE
+> Task :androbd:generateDebugUnitTestLintModel
+> Task :plugin:lintVitalAnalyzeRelease
+> Task :androbd:lintVitalAnalyzeRelease
+> Task :androbd:lintVitalReportRelease SKIPPED
+> Task :androbd:lintVitalRelease SKIPPED
+> Task :androbd:packageRelease
+> Task :androbd:createReleaseApkListingFileRedirect
+> Task :androbd:assembleRelease
+> Task :androbd:assemble
+> Task :androbd:lintAnalyzeDebugAndroidTest
+> Task :plugin:lintAnalyzeDebug
+> Task :androbd:lintAnalyzeDebugUnitTest
+> Task :plugin:preDebugAndroidTestBuild UP-TO-DATE
+> Task :plugin:generateDebugAndroidTestResValues
+> Task :plugin:generateDebugAndroidTestLintModel
+> Task :plugin:preDebugUnitTestBuild UP-TO-DATE
+> Task :plugin:generateDebugUnitTestLintModel
+> Task :plugin:lintAnalyzeDebugAndroidTest
+> Task :plugin:lintAnalyzeDebugUnitTest
+> Task :androbd:bundleDebugClassesToRuntimeJar
+> Task :androbd:compileDebugUnitTestKotlin NO-SOURCE
+> Task :androbd:javaPreCompileDebugUnitTest
+
+> Task :androbd:compileDebugUnitTestJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :androbd:packageDebugUnitTestForUnitTest
+> Task :androbd:mergeDebugUnitTestManifest
+> Task :androbd:processDebugUnitTestManifest
+> Task :androbd:generateDebugUnitTestConfig
+> Task :androbd:processDebugUnitTestJavaRes NO-SOURCE
+> Task :androbd:lintAnalyzeDebug
+
+> Task :androbd:lintReportDebug
+Wrote HTML report to file:///home/runner/work/AndrOBD/AndrOBD/androbd/build/reports/lint-results-debug.html
+Wrote SARIF report to file:///home/runner/work/AndrOBD/AndrOBD/androbd/build/reports/lint-results-debug.sarif
+Lint found 67 warnings (and 9 errors and 81 warnings filtered by baseline lint-baseline.xml)
+
+15 errors/warnings were listed in the baseline file (/home/runner/work/AndrOBD/AndrOBD/androbd/lint-baseline.xml) but not found in the project; perhaps they have been fixed?
+
+> Task :androbd:lintDebug
+> Task :androbd:lint
+> Task :library:assemble
+> Task :library:compileTestJava
+> Task :library:processTestResources NO-SOURCE
+> Task :library:testClasses
+> Task :library:test
+> Task :library:check
+> Task :library:build
+> Task :plugin:stripDebugDebugSymbols NO-SOURCE
+> Task :plugin:copyDebugJniLibsProjectAndLocalJars
+> Task :plugin:bundleDebugAar
+> Task :plugin:assembleDebug
+> Task :plugin:stripReleaseDebugSymbols NO-SOURCE
+> Task :plugin:copyReleaseJniLibsProjectAndLocalJars
+> Task :plugin:bundleReleaseAar
+> Task :plugin:mergeReleaseResources
+> Task :plugin:verifyReleaseResources
+> Task :plugin:assembleRelease
+> Task :plugin:assemble
+> Task :plugin:generateDebugLintReportModel
+
+> Task :plugin:lintReportDebug
+Wrote HTML report to file:///home/runner/work/AndrOBD/AndrOBD/plugin/build/reports/lint-results-debug.html
+Wrote SARIF report to file:///home/runner/work/AndrOBD/AndrOBD/plugin/build/reports/lint-results-debug.sarif
+Lint found 2 warnings (and 5 errors and 16 warnings filtered by baseline lint-baseline.xml)
+
+4 errors/warnings were listed in the baseline file (/home/runner/work/AndrOBD/AndrOBD/plugin/lint-baseline.xml) but not found in the project; perhaps they have been fixed?
+
+> Task :plugin:lintDebug
+> Task :plugin:lint
+> Task :plugin:generateDebugUnitTestStubRFile
+> Task :plugin:compileDebugUnitTestKotlin NO-SOURCE
+> Task :plugin:javaPreCompileDebugUnitTest
+> Task :plugin:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :plugin:processDebugUnitTestJavaRes NO-SOURCE
+> Task :plugin:testDebugUnitTest NO-SOURCE
+> Task :plugin:test UP-TO-DATE
+> Task :plugin:check
+> Task :plugin:build
+> Task :androbd:testDebugUnitTest
+> Task :androbd:test
+> Task :androbd:check
+> Task :androbd:build
+
+[Incubating] Problems report is available at: file:///home/runner/work/AndrOBD/AndrOBD/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.7.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 3m 27s
+184 actionable tasks: 184 executed
+Configuration cache entry stored.
