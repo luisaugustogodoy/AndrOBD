@@ -419,7 +419,8 @@ def overflow(entry, submenu=None):
     """open the three dot menu (or the toolbar icon) and tap an entry (of a submenu)"""
     dismiss_system_dialogs()
     all_nodes = nodes()
-    direct = find(all_nodes, desc=entry) or find(all_nodes, text=entry)
+    direct = (find(all_nodes, desc=entry) or find(all_nodes, text=entry)
+              or (find(all_nodes, view_id="obd_services") if entry == "OBD Services" else None))
     if direct and direct["pkg"] == PKG and direct["t"] < 400:
         tap(direct)
     else:
@@ -570,7 +571,7 @@ def panel_log():
     time.sleep(6)
     out = adb("shell", "logcat", "-d", "-s", "AndrOBD.panel:I")
     lines = [l for l in out.splitlines() if "panel: title=" in l]
-    line = lines[-1].split("panel: ", 1)[1] if lines else ""
+    line = "title=" + lines[-1].split("panel: title=", 1)[1] if lines else ""
     log("   " + line[:400])
     fields = {}
     for part in line.split(" | "):
@@ -589,9 +590,12 @@ def elm_state(all_nodes):
 
 
 def menu_from_engine(entry, submenu=None):
-    """the menu is in the toolbar of the lists (the panel has none): open it from the engine list"""
+    """
+    The menu is in the toolbar of the lists (the panel has none). Open it from the list of the
+    trouble codes: the engine list changes all the time and cannot be read by uiautomator.
+    """
     ensure_home()
-    tap_by(view_id="nav_engine", wait=4)
+    tap_by(view_id="nav_diagnosis", wait=5)
     return overflow(entry, submenu)
 
 
@@ -655,7 +659,7 @@ def part_tiguan():
     tap_by(view_id="nav_misfire", wait=3)
     all_nodes = step("misfire_screen", wait=12, expect="MainActivity")
     out = adb("shell", "logcat", "-d", "-s", "AndrOBD.misfire:I")
-    lines = [l.split("misfire: ", 1)[1] for l in out.splitlines() if "misfire: " in l]
+    lines = [l.split(" misfire: ", 1)[1] for l in out.splitlines() if " misfire: " in l]
     last = lines[-1] if lines else ""
     log("   " + last[:500])
     check("misfire counts read (Mode 06)", last.startswith("SUPPORTED"), last[:200])
@@ -789,6 +793,7 @@ def part_menu_entries():
     if menu_from_engine("Settings"):
         step("settings_from_menu", wait=3, expect="Settings")
         back()
+    ensure_home()
     step("back_from_menu_settings", expect="MainActivity", views=("nav_panel",))
 
 
@@ -870,9 +875,10 @@ def part_leave_and_return():
 
 def part_stop():
     ensure_home()
-    toggle = find(nodes(), view_id="home_connection_toggle")
-    check("Disconnect button while demo", toggle is not None and toggle["text"].lower() == "disconnect",
-          toggle["text"] if toggle else "")
+    all_nodes = nodes()
+    toggle = find(all_nodes, view_id="home_connection_toggle")
+    elm = elm_state(all_nodes)
+    check("demo running before Disconnect", elm == "Demo", elm)
     if toggle:
         tap(toggle)
     all_nodes = step("stopped", wait=4, expect="MainActivity", views=("nav_panel",))

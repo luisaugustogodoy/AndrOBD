@@ -508,7 +508,13 @@ public class MainActivity extends PluginManager
                         refreshSensorList();
                         panelTick();
                         updateMisfireHeader();
-                        getListView().invalidateViews();
+                        // only lists with live values need redrawing (the others are updated
+                        // when their content changes)
+                        if (currDataAdapter == mPidAdapter || currDataAdapter == mMisfireAdapter
+                            || currDataAdapter == mPluginDataAdapter)
+                        {
+                            getListView().invalidateViews();
+                        }
                         break;
 
                     // handle state change in OBD protocol
@@ -3278,6 +3284,20 @@ public class MainActivity extends PluginManager
     }
 
     /**
+     * The activity handles rotation itself (the connection must not be interrupted): the panel
+     * is built again for the new orientation (tiles per row, size of the gauges)
+     */
+    @Override
+    public void onConfigurationChanged(@androidx.annotation.NonNull android.content.res.Configuration newConfig)
+    {
+        super.onConfigurationChanged(newConfig);
+        if (panel != null && obdService == ObdProt.OBD_SVC_NONE)
+        {
+            showHomeScreen();
+        }
+    }
+
+    /**
      * The panel is left for another screen: toolbar and system bar icons as in the rest of the app
      */
     private void leavePanel()
@@ -3528,6 +3548,8 @@ public class MainActivity extends PluginManager
                 positions.add(pos);
             }
         }
+        android.util.Log.i("AndrOBD.panel", "charts: " + positions.size() + " of "
+                           + mPidAdapter.getCount() + " sensors, PIDs known " + ObdProt.PidPvs.size());
         if (positions.isEmpty())
         {
             Toast.makeText(this, R.string.charts_connect_first, Toast.LENGTH_SHORT).show();

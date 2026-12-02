@@ -207,6 +207,18 @@ public class LaunchSmokeTest
 					});
 				}
 				assertTrue("the panel shows no values in demo mode", shown[0]);
+
+				// charts of the main values of the panel
+				while (nextStartedActivity() != null)
+				{
+					// forget what was started before
+				}
+				main.onActivity(a -> a.findViewById(R.id.nav_charts).performClick());
+				Intent chart = nextStartedActivity();
+				assertNotNull("the charts were not opened", chart);
+				assertEquals(ChartActivity.class.getName(), chart.getComponent().getClassName());
+				assertTrue("no values for the chart",
+				           chart.getIntArrayExtra(ChartActivity.POSITIONS).length > 0);
 			}
 			finally
 			{
