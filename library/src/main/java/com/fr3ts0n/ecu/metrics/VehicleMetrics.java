@@ -30,7 +30,11 @@ public class VehicleMetrics
 {
 	/** PIDs which are needed by the dashboard (polled with priority) */
 	public static final int[] REQUIRED_PIDS =
-		{0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x0F, 0x10, 0x11, 0x24, 0x34, 0x42, 0x44};
+		{0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x23, 0x24, 0x33,
+		 0x34, 0x42, 0x44};
+
+	/** pressure of the standard atmosphere [kPa]: reference for the boost without barometer */
+	public static final double STANDARD_BARO_KPA = 101.325;
 
 	/**
 	 * A value which was not refreshed for this long [ms] is considered gone.
@@ -51,6 +55,11 @@ public class VehicleMetrics
 	private double coolantC = Double.NaN;
 	private double lambda = Double.NaN;
 	private double voltage = Double.NaN;
+	private double baroKpa = Double.NaN;
+	private double railKpa = Double.NaN;
+	private double stftPct = Double.NaN;
+	private double ltftPct = Double.NaN;
+	private double timingDeg = Double.NaN;
 
 	public VehicleMetrics(FuelMetrics fuel, BatteryMonitor battery)
 	{
@@ -81,6 +90,8 @@ public class VehicleMetrics
 				return value * 453.59237 / 60.0;
 			case "inHg":
 				return value * 3.386389;
+			case "PSI":
+				return value * 6.894757;
 			default:
 				return value;
 		}
@@ -129,6 +140,21 @@ public class VehicleMetrics
 		iatC = read("intake_air_temperature", nowMs);
 		coolantC = read("engine_coolant_temperature", nowMs);
 		voltage = read("ecu_voltage", nowMs);
+		baroKpa = read("barometric_pressure", nowMs);
+		stftPct = read("fuel_trim_short_b1", nowMs);
+		ltftPct = read("fuel_trim_long_b1", nowMs);
+		timingDeg = read("ignition_timing_advance_cyl1", nowMs);
+		// fuel rail: direct injection (gauge pressure, wide range) is what a TSI reports;
+		// absolute or vacuum referenced pressures are the alternatives of other engines
+		railKpa = read("fuel_pressure_wr", nowMs);
+		if (Double.isNaN(railKpa))
+		{
+			railKpa = read("fuel_pressure_abs", nowMs);
+		}
+		if (Double.isNaN(railKpa))
+		{
+			railKpa = read("fuel_pressure_rel", nowMs);
+		}
 
 		// lambda: measured by the wide range sensor if the car offers it ...
 		lambda = read("o2_wr_lambda_b1s1", nowMs);
@@ -148,6 +174,65 @@ public class VehicleMetrics
 
 		fuel.update(nowMs, speedKmh, rpm, mafGs, mapKpa, iatC, lambda);
 		battery.update(nowMs, voltage, rpm);
+	}
+
+	/**
+	 * Calculate the boost (gauge pressure in the intake manifold)
+	 *
+	 * @param mapKpa  absolute pressure in the intake manifold [kPa]
+	 * @param baroKpa barometric pressure [kPa], NaN if the car does not report it
+	 * @return boost [bar], negative = vacuum; NaN without manifold pressure
+	 */
+	public static double boostBar(double mapKpa, double baroKpa)
+	{
+		if (Double.isNaN(mapKpa))
+		{
+			return Double.NaN;
+		}
+		double reference = Double.isNaN(baroKpa) ? STANDARD_BARO_KPA : baroKpa;
+		return (mapKpa - reference) / 100.0;
+	}
+
+	/** @return boost [bar] = manifold pressure - barometric pressure, NaN if unknown */
+	public double getBoostBar()
+	{
+		return boostBar(mapKpa, baroKpa);
+	}
+
+	/** @return true if the boost is referenced to the measured barometric pressure */
+	public boolean isBoostReferencedToBaro()
+	{
+		return !Double.isNaN(baroKpa);
+	}
+
+	/** @return barometric pressure [kPa] */
+	public double getBaroKpa()
+	{
+		return baroKpa;
+	}
+
+	/** @return fuel rail pressure [bar] */
+	public double getRailBar()
+	{
+		return railKpa / 100.0;
+	}
+
+	/** @return short term fuel trim bank 1 [%] */
+	public double getStftPct()
+	{
+		return stftPct;
+	}
+
+	/** @return long term fuel trim bank 1 [%] */
+	public double getLtftPct()
+	{
+		return ltftPct;
+	}
+
+	/** @return ignition timing advance [deg before TDC] */
+	public double getTimingDeg()
+	{
+		return timingDeg;
 	}
 
 	/** @return fuel calculations */

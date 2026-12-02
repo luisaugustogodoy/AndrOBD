@@ -1,7 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+                  xmlns:app="http://schemas.android.com/apk/res-auto"
                   android:icon="@drawable/ic_build"
                   android:title="@string/settings">
+
+    <!-- vehicle of the main panel: title, gauges and tiles -->
+    <ListPreference
+        android:defaultValue="civic_g8"
+        android:dialogTitle="@string/pref_vehicle_dialog"
+        android:entries="@array/vehicle_profile_names"
+        android:entryValues="@array/vehicle_profile_values"
+        android:icon="@drawable/ic_speedometer"
+        android:key="vehicle_profile"
+        android:title="@string/pref_vehicle_title"
+        app:useSimpleSummaryProvider="true"
+        />
 
     <PreferenceScreen
         android:key="screen_common_settings"

@@ -848,6 +848,12 @@ public class ElmProt
 
 					case NODATA:
 						setStatus(STAT.NODATA);
+						// no misfire counts (Mode 06): the vehicle does not have them
+						int misfireMid = misfireMidOf(lastTxMsg);
+						if (misfireMid >= 0)
+						{
+							misfireNotAnswered(misfireMid);
+						}
 						// re-queue next data item
 						if (service != OBD_SVC_NONE)
 						{
@@ -862,7 +868,7 @@ public class ElmProt
 						// support) must not restart the protocol: that made the status
 						// cycle through "No data / Connecting / Connected" all the time.
 						// Only if the ECU stays silent, set to preferred protocol again.
-						if (++consecutiveNoData >= NODATA_PROTOCOL_RESET_THRESHOLD)
+						if (misfireMid < 0 && ++consecutiveNoData >= NODATA_PROTOCOL_RESET_THRESHOLD)
 						{
 							consecutiveNoData = 0;
 							pushCommand(CMD.SETPROT, preferredProtocol.ordinal());
@@ -919,8 +925,17 @@ public class ElmProt
 								case OBD_SVC_DATA:
 								case OBD_SVC_FREEZEFRAME:
 								{
-									// otherwise the next PID will be requested
-									writeTelegram(emptyBuffer, service, getNextSupportedPid());
+									// misfire counts are mixed into the live data when wanted
+									int mid = (service == OBD_SVC_DATA)
+									          ? nextMisfireMid(System.currentTimeMillis()) : -1;
+									if (mid >= 0)
+									{
+										writeTelegram(emptyBuffer, OBD_SVC_MON_RESULT, mid);
+									} else
+									{
+										// otherwise the next PID will be requested
+										writeTelegram(emptyBuffer, service, getNextSupportedPid());
+									}
 									// reduce OBD timeout towards minimum limit
 									mAdaptiveTiming.adapt(false);
 								}
@@ -1224,6 +1239,16 @@ public class ElmProt
 						// otherwise send data ...
 						case OBD_SVC_DATA:
 						case OBD_SVC_FREEZEFRAME:
+						{
+							int mid = (service == OBD_SVC_DATA)
+							          ? nextMisfireMid(System.currentTimeMillis()) : -1;
+							if (mid >= 0)
+							{
+								handleTelegram(demoVehicle.getMisfireResponse(
+									mid, System.currentTimeMillis() - demoStartMs).toCharArray());
+								break;
+							}
+						}
 							pid = getNextSupportedPid();
 							if (pid != 0)
 							{

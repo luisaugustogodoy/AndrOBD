@@ -84,7 +84,7 @@ public class LaunchSmokeTest
 		{
 			scenario.onActivity(activity ->
 			{
-				assertNotNull("dashboard tile", activity.findViewById(R.id.home_tile_dashboard));
+				assertNotNull("panel", activity.findViewById(R.id.nav_panel));
 				assertNotNull("demo button", activity.findViewById(R.id.home_demo));
 				assertNotNull("ELM state", activity.findViewById(R.id.home_elm_state));
 				assertNotNull("ECU state", activity.findViewById(R.id.home_ecu_state));
@@ -92,31 +92,34 @@ public class LaunchSmokeTest
 		}
 	}
 
-	/** closing the tile dashboard returns to the home screen, not to a list of live data */
+	/** the panel shows the vehicle of the settings: title and the boost gauge of the Tiguan */
 	@Test
-	public void closingTheTileDashboardShowsTheHomeScreen() throws Exception
+	public void panelShowsTheVehicleOfTheSettings() throws Exception
 	{
 		grantBluetoothPermissions();
+		android.content.SharedPreferences prefs = android.preference.PreferenceManager
+			.getDefaultSharedPreferences(ApplicationProvider.getApplicationContext());
+		prefs.edit().putString(VehicleProfile.KEY_PROFILE, "tiguan_ccta").commit();
 		try (ActivityScenario<MainActivity> main = ActivityScenario.launch(MainActivity.class))
 		{
-			try
+			main.onActivity(a ->
 			{
-				main.onActivity(a -> a.findViewById(R.id.home_demo).performClick());
-				main.onActivity(a -> a.findViewById(R.id.home_tile_dashboard).performClick());
-				// result of the dashboard activity: closed with the back button
-				main.onActivity(a -> a.onActivityResult(10, android.app.Activity.RESULT_CANCELED, null));
-				main.onActivity(a -> assertNotNull("home tiles are back",
-				                                   a.findViewById(R.id.home_tile_dashboard)));
-			} finally
-			{
-				ElmProt.runDemo = false;
-			}
+				TextView title = a.findViewById(R.id.panel_title);
+				assertEquals(a.getString(R.string.profile_tiguan_title), title.getText().toString());
+				ArcGaugeView third = a.findViewById(R.id.panel_gauge_3);
+				assertEquals(a.getString(R.string.panel_boost), third.getContentDescription().toString());
+				ActionBar bar = a.getSupportActionBar();
+				assertTrue("the panel has its own title, no toolbar", bar == null || !bar.isShowing());
+			});
+		} finally
+		{
+			prefs.edit().remove(VehicleProfile.KEY_PROFILE).commit();
 		}
 	}
 
-	/** back from the dashboard: the home screen is shown again, and it agrees with the mode */
+	/** back from the engine list: the panel is shown again, and it agrees with the mode */
 	@Test
-	public void homeScreenIsRestoredAfterTheDashboard() throws Exception
+	public void panelIsRestoredAfterTheEngineList() throws Exception
 	{
 		grantBluetoothPermissions();
 		try (ActivityScenario<MainActivity> main = ActivityScenario.launch(MainActivity.class))
@@ -124,27 +127,23 @@ public class LaunchSmokeTest
 			try
 			{
 				main.onActivity(a -> a.findViewById(R.id.home_demo).performClick());
-				main.onActivity(a -> a.findViewById(R.id.home_tile_dashboard).performClick());
-				// the back button after the dashboard leaves the live data view
+				main.onActivity(a -> a.findViewById(R.id.nav_engine).performClick());
+				main.onActivity(a ->
+				{
+					ActionBar bar = a.getSupportActionBar();
+					assertTrue("the lists have the toolbar", bar != null && bar.isShowing());
+				});
 				main.onActivity(a -> a.onBackPressed());
 				main.onActivity(a ->
 				{
-					assertNotNull("home tiles are back", a.findViewById(R.id.home_tile_dashboard));
+					assertNotNull("panel is back", a.findViewById(R.id.nav_panel));
 					TextView elm = a.findViewById(R.id.home_elm_state);
 					TextView ecu = a.findViewById(R.id.home_ecu_state);
 					String demo = a.getString(R.string.home_state_demo);
 					assertEquals("ELM line", demo, elm.getText().toString());
-					assertEquals("ECU line", demo, ecu.getText().toString());
-
-					// the content must not start under the toolbar
-					View root = a.findViewById(R.id.home_root);
-					assertNotNull("home root", root);
-					int[] position = new int[2];
-					root.getLocationInWindow(position);
+					assertTrue("ECU line", ecu.getText().toString().contains(demo));
 					ActionBar bar = a.getSupportActionBar();
-					int barHeight = bar != null ? bar.getHeight() : 0;
-					assertTrue("home content starts at y=" + position[1] + " but the toolbar is "
-					           + barHeight + " high", position[1] >= barHeight);
+					assertTrue("no toolbar on the panel", bar == null || !bar.isShowing());
 				});
 			}
 			finally
@@ -166,14 +165,8 @@ public class LaunchSmokeTest
 			assertNotNull("engine_speed item", rpm);
 			rpm.lastUpdate_ms = 0;
 
-			// like the user: start the demo, then open the dashboard (this selects the live data
-			// service, without it the demo vehicle sends no values)
+			// like the user: start the demo; the panel selects the live data by itself
 			main.onActivity(a -> a.findViewById(R.id.home_demo).performClick());
-			main.onActivity(a -> a.findViewById(R.id.home_tile_dashboard).performClick());
-			Intent started = nextStartedActivity();
-			assertNotNull("dashboard was not started", started);
-			assertEquals(TilesDashboardActivity.class.getName(),
-			             started.getComponent().getClassName());
 
 			try
 			{
@@ -189,34 +182,31 @@ public class LaunchSmokeTest
 				           + ", PIDs known=" + ObdProt.PidPvs.size() + ")",
 				           rpm.lastUpdate_ms > 0);
 
-				// ... and the dashboard shows numbers
-				try (ActivityScenario<TilesDashboardActivity> dash =
-					     ActivityScenario.launch(TilesDashboardActivity.class))
+				// ... and the panel shows numbers
+				end = System.currentTimeMillis() + 10_000;
+				final boolean[] shown = {false};
+				while (!shown[0] && System.currentTimeMillis() < end)
 				{
-					ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS);
-					dash.onActivity(a ->
+					Thread.sleep(250);
+					ShadowLooper.idleMainLooper();
+					main.onActivity(a ->
 					{
-						ViewGroup grid = a.findViewById(R.id.dash_grid);
-						assertNotNull("tile grid", grid);
-						int tiles = 0;
-						int withNumbers = 0;
-						for (int i = 0; i < grid.getChildCount(); i++)
+						ArcGaugeView gauge = a.findViewById(R.id.panel_gauge_1);
+						ViewGroup tiles = a.findViewById(R.id.panel_tiles);
+						boolean tileNumbers = false;
+						for (int r = 0; r < tiles.getChildCount(); r++)
 						{
-							View value = grid.getChildAt(i).findViewById(R.id.dash_tile_value);
-							if (value instanceof TextView)
+							ViewGroup row = (ViewGroup) tiles.getChildAt(r);
+							for (int i = 0; i < row.getChildCount(); i++)
 							{
-								tiles++;
-								if (((TextView) value).getText().toString().matches(".*\\d.*"))
-								{
-									withNumbers++;
-								}
+								TextView value = row.getChildAt(i).findViewById(R.id.panel_tile_value);
+								tileNumbers |= value.getText().toString().matches(".*\\d.*");
 							}
 						}
-						assertTrue("no tiles on the dashboard", tiles > 0);
-						assertTrue("tiles show no values in demo mode (" + tiles + " tiles)",
-						           withNumbers > 0);
+						shown[0] = gauge.getValueString().matches(".*\\d.*") && tileNumbers;
 					});
 				}
+				assertTrue("the panel shows no values in demo mode", shown[0]);
 			}
 			finally
 			{
@@ -239,7 +229,7 @@ public class LaunchSmokeTest
 		{
 			scenario.onActivity(activity ->
 			{
-				assertNotNull("dashboard tile", activity.findViewById(R.id.home_tile_dashboard));
+				assertNotNull("panel", activity.findViewById(R.id.nav_panel));
 				assertNotNull("ELM state", activity.findViewById(R.id.home_elm_state));
 			});
 		}
@@ -278,7 +268,7 @@ public class LaunchSmokeTest
 			scenario.onActivity(activity ->
 			{
 				TextView toggle = activity.findViewById(R.id.home_connection_toggle);
-				assertEquals("still offline", activity.getString(R.string.home_start), toggle.getText().toString());
+				assertEquals("still offline", activity.getString(R.string.home_connect), toggle.getText().toString());
 			});
 		}
 	}
@@ -296,17 +286,17 @@ public class LaunchSmokeTest
 			{
 				// request code 8 = Bluetooth permissions
 				activity.onRequestPermissionsResult(8, new String[0], new int[0]);
-				assertNotNull("dashboard tile", activity.findViewById(R.id.home_tile_dashboard));
+				assertNotNull("panel", activity.findViewById(R.id.nav_panel));
 			});
 		}
 	}
 
 	/**
-	 * Every main button of the home screen must open something and the way back must work.
-	 * Walks the tiles in demo mode, like a user would.
+	 * Every button of the navigation must open something and the way back must work.
+	 * Walks the navigation in demo mode, like a user would.
 	 */
 	@Test
-	public void everyHomeTileOpensAndTheWayBackWorks() throws Exception
+	public void everyNavigationButtonOpensAndTheWayBackWorks() throws Exception
 	{
 		grantBluetoothPermissions();
 		try (ActivityScenario<MainActivity> main = ActivityScenario.launch(MainActivity.class))
@@ -315,37 +305,35 @@ public class LaunchSmokeTest
 			{
 				main.onActivity(a -> a.findViewById(R.id.home_demo).performClick());
 
-				int[] tiles = {R.id.home_tile_live_data, R.id.home_tile_all_sensors,
-				               R.id.home_tile_trouble_codes};
-				for (int tile : tiles)
+				int[] buttons = {R.id.nav_engine, R.id.nav_misfire, R.id.nav_diagnosis};
+				for (int button : buttons)
 				{
-					main.onActivity(a -> a.findViewById(tile).performClick());
-					// a list of the service is shown instead of the tiles ...
-					main.onActivity(a -> assertTrue("tile " + a.getResources().getResourceEntryName(tile)
+					main.onActivity(a -> a.findViewById(button).performClick());
+					// a list is shown instead of the panel ...
+					main.onActivity(a -> assertTrue("button " + a.getResources().getResourceEntryName(button)
 					                                + " opened nothing",
-					                                a.findViewById(R.id.home_tile_dashboard) == null));
-					// ... and back leads to the home screen again
+					                                a.findViewById(R.id.nav_panel) == null));
+					// ... and back leads to the panel again
 					main.onActivity(a -> a.onBackPressed());
 					main.onActivity(a -> assertNotNull(
-						"back from " + a.getResources().getResourceEntryName(tile)
-						+ " does not show the home screen",
-						a.findViewById(R.id.home_tile_dashboard)));
+						"back from " + a.getResources().getResourceEntryName(button)
+						+ " does not show the panel",
+						a.findViewById(R.id.nav_panel)));
 				}
 
-				// the dashboard tile has its own activity
-				main.onActivity(a -> a.findViewById(R.id.home_tile_dashboard).performClick());
-				Intent dash = nextStartedActivity();
-				assertNotNull("dashboard was not started", dash);
-				assertEquals(TilesDashboardActivity.class.getName(),
-				             dash.getComponent().getClassName());
-				main.onActivity(a -> a.onBackPressed());
-
-				// the settings tile has its own activity too
-				main.onActivity(a -> a.findViewById(R.id.home_tile_settings).performClick());
+				// the settings have their own activity
+				while (nextStartedActivity() != null)
+				{
+					// forget what was started before
+				}
+				main.onActivity(a -> a.findViewById(R.id.nav_settings).performClick());
 				Intent settings = nextStartedActivity();
 				assertNotNull("settings were not started", settings);
 				assertEquals(SettingsActivity.class.getName(),
 				             settings.getComponent().getClassName());
+
+				// the sensor check answers (here: not connected to a real vehicle yet)
+				main.onActivity(a -> a.findViewById(R.id.panel_status_line).performClick());
 			}
 			finally
 			{

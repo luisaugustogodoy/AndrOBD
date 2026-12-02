@@ -96,10 +96,6 @@
             android:process=":crash"
             android:theme="@android:style/Theme.DeviceDefault" />
         <activity
-            android:name=".TilesDashboardActivity"
-            android:configChanges="touchscreen|orientation|screenSize"
-            android:label="@string/dashboard" />
-        <activity
             android:name=".SettingsActivity"
             android:configChanges="touchscreen|orientation|screenSize"
             android:label="@string/settings" />

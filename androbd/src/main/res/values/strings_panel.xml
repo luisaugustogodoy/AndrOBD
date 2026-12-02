@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- texts of the main panel, misfire screen and sensor check -->
+<resources>
+    <string name="profile_civic_title">Civic 1.8 LXS</string>
+    <string name="profile_civic_subtitle">G8 · R18A · automatic</string>
+    <string name="profile_tiguan_title">Tiguan 2.0 TSI</string>
+    <string name="profile_tiguan_subtitle">PQ35 · EA888 CCTA · Aisin 09M</string>
+    <string name="panel_boost">Turbo / boost</string>
+    <string name="panel_throttle_maf">Throttle / MAF</string>
+    <string name="panel_rail_pressure">Rail pressure</string>
+    <string name="panel_stft">STFT bank 1</string>
+    <string name="panel_ltft">LTFT bank 1</string>
+    <string name="panel_timing">Timing advance</string>
+    <string name="panel_choose_value">Value for this place</string>
+    <string name="panel_choose_default">Default of the vehicle</string>
+    <string name="panel_updated">Updated %s</string>
+    <string name="panel_vehicle_status">VEHICLE STATUS:</string>
+    <string name="panel_status_hot">Engine hot: %.0f °C</string>
+    <string name="panel_status_engine_off">Engine off</string>
+    <string name="panel_status_warming_up">Engine warming up</string>
+    <string name="panel_status_ok">OK, engine running</string>
+    <string name="panel_status_misfire">Misfires this drive: cylinder %1$s (%2$d)</string>
+    <string name="panel_status_offline">Waiting for the connection</string>
+    <string name="panel_status_connecting">Connecting to the adapter…</string>
+    <string name="panel_sub_boost_baro">ref. barometer %.0f kPa</string>
+    <string name="panel_sub_boost_std">ref. 101 kPa (no barometer)</string>
+    <string name="panel_sub_timing">advance %.0f°</string>
+    <string name="panel_sub_opening">opening</string>
+    <string name="panel_sub_maf">MAF %.1f g/s</string>
+    <string name="panel_sub_hpfp">high pressure pump</string>
+    <string name="panel_hint_wifi">Connect the phone to the Wi-Fi of the ELM327, then Connect</string>
+    <string name="panel_hint_bt">Ignition on, then Connect (Bluetooth ELM327)</string>
+    <string name="panel_hint_usb">Plug in the USB adapter, then Connect</string>
+    <string name="panel_hint_demo">Simulated vehicle</string>
+    <string name="panel_ecu_state">ECU: %s</string>
+    <string name="home_connect">Connect</string>
+    <string name="home_disconnect">Disconnect</string>
+    <string name="nav_panel">Panel</string>
+    <string name="nav_engine">Engine</string>
+    <string name="nav_misfire">Misfire</string>
+    <string name="nav_diagnosis">Diagnosis</string>
+    <string name="nav_charts">Charts</string>
+    <string name="nav_settings">Settings</string>
+    <string name="misfire_title">Misfire</string>
+    <string name="misfire_label_current">Cylinder %d: misfires this drive</string>
+    <string name="misfire_label_avg10">Cylinder %d: average of the last 10 drives</string>
+    <string name="misfire_header_reading">Reading the misfire counts per cylinder (OBD Mode 06)…</string>
+    <string name="misfire_header_supported">Misfires counted by the engine control unit per cylinder: this drive, and the average of the last 10 drives. Misfire monitor state below.</string>
+    <string name="misfire_header_unsupported">This engine control unit does not report misfire counts per cylinder over standard OBD (Mode 06). Only the state of the misfire monitor is shown; the counters need the VW protocol (TP2.0 / UDS), which this app does not speak.</string>
+    <string name="misfire_header_offline">Connect first: the counts are read from the engine control unit.</string>
+    <string name="sensor_check">Check sensors</string>
+    <string name="sensor_check_title">Sensors of this vehicle</string>
+    <string name="sensor_check_offline">Connect first: the check asks the engine control unit which values it reports.</string>
+    <string name="sensor_check_waiting">The engine control unit has not listed its values yet. Try again in a few seconds.</string>
+    <string name="check_map">Manifold pressure (MAP, PID 0B): basis of the boost</string>
+    <string name="check_baro">Barometric pressure (PID 33): reference of the boost</string>
+    <string name="check_boost_ctrl">Boost pressure, measured / commanded (PID 70)</string>
+    <string name="check_rail">Fuel rail pressure (PID 23 / 59 / 22)</string>
+    <string name="check_misfire_monitor">Misfire monitor (PID 01)</string>
+    <string name="check_misfire_counts">Misfire counts per cylinder (Mode 06)</string>
+    <string name="check_trims">Fuel trims bank 1 (PID 06 / 07)</string>
+    <string name="check_timing">Timing advance (PID 0E)</string>
+    <string name="check_maf">Mass air flow (PID 10)</string>
+    <string name="check_load">Calculated engine load (PID 04)</string>
+    <string name="check_voltage">Module voltage (PID 42)</string>
+    <string name="check_yes">reported</string>
+    <string name="check_no">NOT reported</string>
+    <string name="check_unknown">not checked yet: open Misfire</string>
+    <string name="check_boost_note">Turbo boost = manifold pressure − barometric pressure. Without barometer the standard 101.3 kPa is used (wrong in the mountains).</string>
+    <string name="pref_vehicle_title">Vehicle</string>
+    <string name="pref_vehicle_dialog">Vehicle of the main panel</string>
+    <string name="charts_connect_first">No values yet: connect first</string>
+    <string-array name="vehicle_profile_names">
+        <item>Honda Civic 1.8 (G8)</item>
+        <item>VW Tiguan 2.0 TSI (PQ35, EA888 CCTA)</item>
+    </string-array>
+    <string-array name="vehicle_profile_values" translatable="false">
+        <item>civic_g8</item>
+        <item>tiguan_ccta</item>
+    </string-array>
+</resources>

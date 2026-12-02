@@ -365,7 +365,7 @@ def step(name, wait=2.0, expect=None, views=(), layout_ids=None, texts=True):
     for v in views:
         check("shows " + v, find(all_nodes, view_id=v) is not None)
     ids = layout_ids if layout_ids is not None else (
-        "home_tile_dashboard", "home_tile_settings", "home_connection_toggle", "home_demo",
+        "nav_panel", "nav_settings", "home_connection_toggle", "home_demo", "panel_gauge_1",
         "dash_grid", "dash_choose", "dash_settings", "ff_selector")
     if PKG in top:
         layout(all_nodes, ids, texts)
@@ -388,7 +388,7 @@ def run(name, fn):
 
 def is_home(all_nodes=None):
     all_nodes = all_nodes if all_nodes is not None else nodes()
-    n = find(all_nodes, view_id="home_tile_dashboard")
+    n = find(all_nodes, view_id="nav_panel")
     return n is not None and n["pkg"] == PKG
 
 
@@ -505,15 +505,15 @@ def part_first_start():
         log("   permission dialog: tapping " + (n["text"] or n["id"]))
         tap(n)
         time.sleep(3)
-    step("home_first_start", wait=4, expect="MainActivity", views=("home_tile_dashboard", "home_demo"))
+    step("home_first_start", wait=4, expect="MainActivity", views=("nav_panel", "home_demo"))
 
 
 def part_offline_tiles():
     ensure_home()
-    tap_by(view_id="home_tile_live_data")
-    step("offline_live_data_stays_home", expect="MainActivity", views=("home_tile_dashboard",))
-    tap_by(view_id="home_tile_trouble_codes")
-    step("offline_trouble_codes_stays_home", expect="MainActivity", views=("home_tile_dashboard",))
+    tap_by(view_id="nav_engine")
+    step("offline_live_data_stays_home", expect="MainActivity", views=("nav_panel",))
+    tap_by(view_id="nav_diagnosis")
+    step("offline_trouble_codes_stays_home", expect="MainActivity", views=("nav_panel",))
 
 
 def part_start_bluetooth():
@@ -528,10 +528,10 @@ def part_start_bluetooth():
         back()
     ensure_home()
     toggle = find(nodes(), view_id="home_connection_toggle")
-    if toggle and toggle["text"].lower() == "stop":
+    if toggle and toggle["text"].lower() == "disconnect":
         tap(toggle)
         time.sleep(3)
-    step("after_start_cancelled", expect="MainActivity", views=("home_tile_dashboard",))
+    step("after_start_cancelled", expect="MainActivity", views=("nav_panel",))
 
 
 def part_demo():
@@ -543,7 +543,7 @@ def part_demo():
     check("demo asks for the ECU", n is not None)
     if n:
         tap(n)
-    all_nodes = step("home_demo_running", wait=5, expect="MainActivity", views=("home_tile_dashboard",))
+    all_nodes = step("home_demo_running", wait=5, expect="MainActivity", views=("nav_panel",))
     elm = find(all_nodes, view_id="home_elm_state")
     check("ELM line says Demo", elm is not None and elm["text"] == "Demo", elm["text"] if elm else "")
 
@@ -562,27 +562,86 @@ def dash_button(view_id, column):
     tap_xy(1080 * (column * 2 + 1) / 6, nav[1] - 66, wait=2)
 
 
-def part_tiles_dashboard():
+def menu_from_engine(entry, submenu=None):
+    """the menu is in the toolbar of the lists (the panel has none): open it from the engine list"""
     ensure_home()
-    tap_by(view_id="home_tile_dashboard", wait=3)
-    all_nodes = step("tiles_dashboard", wait=10, expect="TilesDashboard")
-    dash_button("dash_choose", 0)
-    step("dashboard_choose_values_dialog", wait=2, layout_ids=())
+    tap_by(view_id="nav_engine", wait=4)
+    return overflow(entry, submenu)
+
+
+def tiles_with_numbers(all_nodes):
+    values = [n["text"] for n in all_nodes if n["id"].endswith(":id/panel_tile_value")]
+    return values, [v for v in values if re.search(r"\d", v)]
+
+
+def panel_checks(name, title):
+    all_nodes = step(name, wait=10, expect="MainActivity", views=("nav_panel", "panel_tiles"))
+    t = find(all_nodes, view_id="panel_title")
+    check("panel title " + title, t is not None and t["text"] == title, t["text"] if t else "")
+    values, numbers = tiles_with_numbers(all_nodes)
+    check("tiles show values", len(numbers) >= max(1, len(values) // 2),
+          "%d of %d tiles: %s" % (len(numbers), len(values), " | ".join(values)))
+    status = find(all_nodes, view_id="panel_status")
+    log("   status: " + (status["text"] if status else "?"))
+    return all_nodes
+
+
+def part_panel():
+    ensure_home()
+    panel_checks("panel_civic_demo", "Civic 1.8 LXS")
+    # long press on a tile: choose another value
+    tile = find(nodes(), view_id="panel_tile_value")
+    if check("a tile to long press", tile is not None):
+        long_press(tile)
+        time.sleep(2)
+        step("panel_choose_value_dialog", layout_ids=())
+        back()
+    # status line: sensor check
+    tap_by(view_id="panel_status_line", wait=3)
+    step("sensor_check_civic", layout_ids=())
     back()
-    step("dashboard_after_choose_values", expect="TilesDashboard")
-    dash_button("dash_reset_trip", 1)
-    step("dashboard_after_reset_trip", expect="TilesDashboard")
-    dash_button("dash_settings", 2)
-    time.sleep(1)
-    step("dashboard_settings", expect="Settings")
+    # charts of the main values
+    tap_by(view_id="nav_charts", wait=4)
+    step("panel_charts", wait=6, expect="ChartActivity")
     back()
-    step("dashboard_back_from_settings", expect="TilesDashboard")
+    step("back_from_charts_is_panel", expect="MainActivity", views=("nav_panel",))
+
+
+def part_tiguan():
+    """the vehicle of the friend: VW Tiguan 2.0 TSI, turbo"""
+    ensure_home()
+    tap_by(view_id="nav_settings", wait=3)
+    tap_by(text="Vehicle", wait=2)
+    step("vehicle_choice", layout_ids=())
+    tap_by(prefix="VW Tiguan", wait=2)
+    back()
+    all_nodes = panel_checks("panel_tiguan_demo", "Tiguan 2.0 TSI")
+    sub = find(all_nodes, view_id="panel_subtitle")
+    check("Tiguan subtitle", sub is not None and "EA888" in sub["text"], sub["text"] if sub else "")
+    labels = " | ".join(n["text"] for n in all_nodes if n["id"].endswith(":id/panel_tile_label"))
+    for wanted in ("RAIL PRESSURE", "STFT BANK 1", "LTFT BANK 1"):
+        check("Tiguan tile " + wanted, wanted in labels, labels)
+    gauges = [n["desc"] for n in all_nodes if "panel_gauge" in n["id"]]
+    check("boost gauge", "Turbo / boost" in gauges, " | ".join(gauges))
     rotate(True)
-    step("dashboard_landscape", wait=4, expect="TilesDashboard")
+    panel_checks("panel_tiguan_landscape", "Tiguan 2.0 TSI")
     rotate(False)
-    step("dashboard_portrait_again", wait=4, expect="TilesDashboard")
+    step("panel_tiguan_portrait_again", wait=4, expect="MainActivity", views=("nav_panel",))
+    # misfire counts per cylinder (the demo has them, cylinder 3 misfires)
+    tap_by(view_id="nav_misfire", wait=3)
+    all_nodes = step("misfire_screen", wait=12, expect="MainActivity")
+    header = find(all_nodes, view_id="list_header")
+    check("misfire counts read", header is not None and "counted" in header["text"],
+          header["text"] if header else "no header")
+    texts = " | ".join(n["text"] for n in all_nodes if n["text"])
+    check("misfire count of cylinder 3 listed", "Cylinder 3" in texts, texts[:400])
     back()
-    step("back_from_dashboard_is_home", expect="MainActivity", views=("home_tile_dashboard",))
+    step("back_from_misfire_is_panel", expect="MainActivity", views=("nav_panel",))
+    tap_by(view_id="panel_status_line", wait=3)
+    all_nodes = step("sensor_check_tiguan", layout_ids=())
+    texts = " | ".join(n["text"] for n in all_nodes if n["text"])
+    check("sensor check lists the boost sensors", "MAP, PID 0B" in texts and "PID 33" in texts, texts[:500])
+    back()
 
 
 ACTION_IDS = {"Chart": "chart_selected", "Dashboard": "dashboard_selected",
@@ -616,7 +675,7 @@ def selection_action(action):
 
 def part_live_data():
     ensure_home()
-    tap_by(view_id="home_tile_live_data", wait=3)
+    tap_by(view_id="nav_engine", wait=3)
     step("live_data_list", wait=15, expect="MainActivity")
     for action, expect, name in (("Chart", "ChartActivity", "chart"),
                                  ("Dashboard", "DashBoardActivity", "gauges"),
@@ -628,7 +687,7 @@ def part_live_data():
             # the selection stays open after the chart etc.: close it for the next action
             back()
             if is_home():
-                tap_by(view_id="home_tile_live_data", wait=5)
+                tap_by(view_id="nav_engine", wait=5)
     if selection_action("Filter selected"):
         all_nodes = step("filtered_list", wait=3, expect="MainActivity")
         back()
@@ -642,19 +701,15 @@ def part_live_data():
     rotate(False)
     step("live_data_portrait_again", wait=5, expect="MainActivity")
     ensure_home()
-    step("back_from_live_data_is_home", expect="MainActivity", views=("home_tile_dashboard",))
+    step("back_from_live_data_is_home", expect="MainActivity", views=("nav_panel",))
 
 
 def part_all_sensors_and_codes():
     ensure_home()
-    tap_by(view_id="home_tile_all_sensors", wait=3)
-    step("all_sensors", wait=8, expect="MainActivity")
-    back()
-    step("back_from_all_sensors", expect="MainActivity", views=("home_tile_dashboard",))
-    tap_by(view_id="home_tile_trouble_codes", wait=3)
+    tap_by(view_id="nav_diagnosis", wait=3)
     step("trouble_codes", wait=8, expect="MainActivity")
     back()
-    step("back_from_trouble_codes", expect="MainActivity", views=("home_tile_dashboard",))
+    step("back_from_trouble_codes", expect="MainActivity", views=("nav_panel",))
 
 
 def part_obd_services():
@@ -664,8 +719,7 @@ def part_obd_services():
                                ("OBD test control", "test_control", "tid"),
                                ("OBD fault codes", "fault_codes", None),
                                ("Clear fault codes", "clear_codes_dialog", "dialog")):
-        ensure_home()
-        if not overflow("OBD Services", entry):
+        if not menu_from_engine("OBD Services", entry):
             continue
         all_nodes = step(name, wait=6, expect="MainActivity")
         log("   texts: " + " | ".join(n["text"] for n in all_nodes if n["text"])[:500])
@@ -683,41 +737,41 @@ def part_obd_services():
 
 
 def part_menu_entries():
-    ensure_home()
-    if overflow("Day/Night view mode"):
-        all_nodes = step("night_mode", wait=8, expect="MainActivity", views=("home_tile_dashboard",))
+    if menu_from_engine("Day/Night view mode"):
+        step("night_mode_engine_list", wait=8, expect="MainActivity", layout_ids=())
+        ensure_home()
+        all_nodes = step("night_mode", wait=3, expect="MainActivity", views=("nav_panel",))
         elm = find(all_nodes, view_id="home_elm_state")
         check("demo keeps running after day/night", elm is not None and elm["text"] == "Demo",
               elm["text"] if elm else "")
         check("no ECU question after day/night", find(all_nodes, prefix="Select ECU") is None)
         ensure_home()
-        tap_by(view_id="home_tile_live_data", wait=3)
+        tap_by(view_id="nav_engine", wait=3)
         overflow("Day/Night view mode")
         step("day_mode_again_in_live_data", wait=8, expect="MainActivity", layout_ids=())
         ensure_home()
-        all_nodes = step("day_mode_home", wait=2, expect="MainActivity", views=("home_tile_dashboard",))
+        all_nodes = step("day_mode_home", wait=2, expect="MainActivity", views=("nav_panel",))
         elm = find(all_nodes, view_id="home_elm_state")
         check("demo keeps running after the second switch", elm is not None and elm["text"] == "Demo",
               elm["text"] if elm else "")
-    ensure_home()
-    if overflow("Save measurement"):
+    if menu_from_engine("Save measurement"):
         step("save_measurement", wait=5)
         if PKG not in top_activity():
             back()
     ensure_home()
-    if overflow("Plugin manager"):
+    if menu_from_engine("Plugin manager"):
         step("plugin_manager", wait=4, expect="MainActivity")
         back()
     ensure_home()
-    if overflow("Settings"):
+    if menu_from_engine("Settings"):
         step("settings_from_menu", wait=3, expect="Settings")
         back()
-    step("back_from_menu_settings", expect="MainActivity", views=("home_tile_dashboard",))
+    step("back_from_menu_settings", expect="MainActivity", views=("nav_panel",))
 
 
 def part_settings():
     ensure_home()
-    tap_by(view_id="home_tile_settings", wait=3)
+    tap_by(view_id="nav_settings", wait=3)
     step("settings", wait=2, expect="Settings")
     for page, inner in (("Common settings", None),
                         ("OBD options", "Items for display"),
@@ -769,15 +823,15 @@ def part_settings():
     if up:
         tap(up)
         time.sleep(3)
-    step("back_from_settings_with_arrow", expect="MainActivity", views=("home_tile_dashboard",))
+    step("back_from_settings_with_arrow", expect="MainActivity", views=("nav_panel",))
 
 
 def part_rotation_home():
     ensure_home()
     rotate(True)
-    step("home_landscape", wait=5, expect="MainActivity", views=("home_tile_dashboard",))
+    step("home_landscape", wait=5, expect="MainActivity", views=("nav_panel",))
     rotate(False)
-    step("home_portrait_again", wait=5, expect="MainActivity", views=("home_tile_dashboard",))
+    step("home_portrait_again", wait=5, expect="MainActivity", views=("nav_panel",))
 
 
 def part_leave_and_return():
@@ -786,7 +840,7 @@ def part_leave_and_return():
     time.sleep(3)
     check("home key leaves the app", PKG not in top_activity(), top_activity())
     launch()
-    all_nodes = step("returned_to_app", wait=3, expect="MainActivity", views=("home_tile_dashboard",))
+    all_nodes = step("returned_to_app", wait=3, expect="MainActivity", views=("nav_panel",))
     elm = find(all_nodes, view_id="home_elm_state")
     check("demo still running after return", elm is not None and elm["text"] == "Demo",
           elm["text"] if elm else "")
@@ -795,11 +849,11 @@ def part_leave_and_return():
 def part_stop():
     ensure_home()
     toggle = find(nodes(), view_id="home_connection_toggle")
-    check("Stop button while demo", toggle is not None and toggle["text"].lower() == "stop",
+    check("Disconnect button while demo", toggle is not None and toggle["text"].lower() == "disconnect",
           toggle["text"] if toggle else "")
     if toggle:
         tap(toggle)
-    all_nodes = step("stopped", wait=4, expect="MainActivity", views=("home_tile_dashboard",))
+    all_nodes = step("stopped", wait=4, expect="MainActivity", views=("nav_panel",))
     elm = find(all_nodes, view_id="home_elm_state")
     check("ELM line says Disconnected", elm is not None and elm["text"] == "Disconnected",
           elm["text"] if elm else "")
@@ -815,17 +869,16 @@ def part_start_uses_bluetooth():
         back()
     ensure_home()
     toggle = find(nodes(), view_id="home_connection_toggle")
-    if toggle and toggle["text"].lower() == "stop":
+    if toggle and toggle["text"].lower() == "disconnect":
         tap(toggle)
         time.sleep(3)
 
 
 def part_reset_and_load():
+    if menu_from_engine("Reset last pre-selections"):
+        step("after_reset_preselections", wait=6, expect="MainActivity", views=("nav_panel",))
     ensure_home()
-    if overflow("Reset last pre-selections"):
-        step("after_reset_preselections", wait=6, expect="MainActivity", views=("home_tile_dashboard",))
-    ensure_home()
-    if overflow("Load measurement"):
+    if menu_from_engine("Load measurement"):
         step("load_measurement_picker", wait=5)
         back()
         step("after_load_cancelled", wait=3, expect="MainActivity")
@@ -836,7 +889,7 @@ def part_cold_start():
     adb("shell", "am", "force-stop", PKG)
     time.sleep(2)
     launch()
-    step("cold_start", wait=6, expect="MainActivity", views=("home_tile_dashboard", "home_demo"))
+    step("cold_start", wait=6, expect="MainActivity", views=("nav_panel", "home_demo"))
     # the app asks to press back a second time to exit
     back()
     back()
@@ -880,7 +933,8 @@ def main():
                      ("tiles while offline", part_offline_tiles),
                      ("start without adapter", part_start_bluetooth),
                      ("demo", part_demo),
-                     ("tile dashboard", part_tiles_dashboard),
+                     ("panel", part_panel),
+                     ("tiguan", part_tiguan),
                      ("live data", part_live_data),
                      ("all sensors and codes", part_all_sensors_and_codes),
                      ("OBD services menu", part_obd_services),

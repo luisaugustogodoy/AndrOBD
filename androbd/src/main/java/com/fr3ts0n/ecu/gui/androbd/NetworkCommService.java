@@ -40,6 +40,49 @@ public class NetworkCommService
 	private final StreamHandler ser = new StreamHandler();
 	private Thread serThread;
 
+	/** time to wait for the adapter to accept the connection [ms] */
+	static final int CONNECT_TIMEOUT_MS = 10_000;
+
+	/**
+	 * A Wi-Fi ELM327 opens a network without internet. Android then keeps the mobile data as
+	 * default network, and a plain socket to the adapter goes out over mobile data and never
+	 * arrives. Bind the socket to the Wi-Fi network if there is one.
+	 *
+	 * @param socket socket to be connected to the adapter
+	 */
+	private void bindToWifi(Socket socket)
+	{
+		if (mContext == null || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M)
+		{
+			return;
+		}
+		try
+		{
+			android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+				mContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+			if (cm == null)
+			{
+				return;
+			}
+			for (android.net.Network network : cm.getAllNetworks())
+			{
+				android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+				if (caps != null
+				    && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI))
+				{
+					network.bindSocket(socket);
+					log.info("Socket bound to the Wi-Fi network " + network);
+					return;
+				}
+			}
+			log.warning("No Wi-Fi network: connecting over the default network");
+		} catch (Exception e)
+		{
+			// not fatal: try the default network
+			log.warning("Binding to Wi-Fi failed: " + e);
+		}
+	}
+
 	/** default constructor */
 	public NetworkCommService()
 	{
@@ -127,8 +170,10 @@ public class NetworkCommService
 			{
 				// create socket connection
 				mSocket = new Socket();
+				bindToWifi(mSocket);
 				InetSocketAddress addr = new InetSocketAddress(device, portNum);
-				mSocket.connect(addr);
+				// a wrong address must not leave the user waiting for minutes
+				mSocket.connect(addr, CONNECT_TIMEOUT_MS);
 				// set streams for stream handler
 				ser.setStreams(mSocket.getInputStream(), mSocket.getOutputStream());
 				// we are connected -> signal connection established

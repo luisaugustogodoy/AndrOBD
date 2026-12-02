@@ -186,6 +186,48 @@ public class ObdProt extends ProtoHeader
     /** List of PIDs supported by the vehicle */
     private static final Vector<ObdPid> pidSupported = new Vector<ObdPid>();
 
+    // ------------------------------------------------------------ misfire counts (Mode 06)
+
+    /** Mode 06 MID: supported MIDs A1..C0 */
+    public static final int MID_SUPPORTED_A1_C0 = 0xA0;
+    /** Mode 06 MID of the misfire test of cylinder 1 (A3 = cylinder 2, ...) */
+    public static final int MID_MISFIRE_CYL1 = 0xA2;
+    /** Mode 06 TID: misfire counts, average of the last 10 driving cycles */
+    public static final int TID_MISFIRE_AVG10 = 0x0B;
+    /** Mode 06 TID: misfire counts of the current / last driving cycle */
+    public static final int TID_MISFIRE_CURRENT = 0x0C;
+    /** pause between two misfire requests [ms]: the live data keeps most of the bus time */
+    public static final long MISFIRE_REQUEST_MS = 400;
+
+    /** answer of the vehicle to the misfire counts (Mode 06) */
+    public enum MisfireSupport
+    {
+        /** not asked yet */
+        UNKNOWN,
+        /** the vehicle reports the misfire counts per cylinder */
+        SUPPORTED,
+        /** no answer: the counts are only available with the protocol of the manufacturer */
+        NOT_SUPPORTED
+    }
+
+    /** misfire counts per cylinder: "misfire_cyl&lt;n&gt;_current", "misfire_cyl&lt;n&gt;_avg10" */
+    public static final PvList MisfirePvs = new PvList();
+    /** the misfire counts are requested while this is set (misfire screen shown) */
+    public static volatile boolean misfireWanted = false;
+    /** number of cylinders of the engine */
+    public static volatile int misfireCylinders = 4;
+    /** labels of the misfire counts: format with the cylinder number (set by the app) */
+    public static String misfireLabelCurrent = "Cylinder %d: misfires this drive";
+    public static String misfireLabelAvg10 = "Cylinder %d: misfires, average of 10 drives";
+
+    private static volatile MisfireSupport misfireSupport = MisfireSupport.UNKNOWN;
+    /** cylinders the vehicle has a misfire test for (1..n) */
+    private static final java.util.TreeSet<Integer> misfireCylindersSupported = new java.util.TreeSet<>();
+    /** time of the next misfire request [ms] */
+    private static long nextMisfireRequestMs = 0;
+    /** cylinder asked last */
+    private static int lastMisfireCylinder = 0;
+
     /** positive response fields */
     private static final int ID_OBD_SVC = 0;
     private static final int ID_OBD_PID = 1;
@@ -512,6 +554,199 @@ public class ObdProt extends ProtoHeader
     }
 
     /**
+     * @param pid PID of mode 01
+     * @return true if the vehicle reported this PID as supported
+     */
+    public static boolean isPidSupported(int pid)
+    {
+        synchronized (pidSupported)
+        {
+            for (ObdPid supported : pidSupported)
+            {
+                if (supported.intValue() == pid)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** @return what the vehicle answered to the misfire counts */
+    public static MisfireSupport getMisfireSupport()
+    {
+        return misfireSupport;
+    }
+
+    /** forget the misfire state (new connection) */
+    public static synchronized void resetMisfire()
+    {
+        misfireSupport = MisfireSupport.UNKNOWN;
+        misfireCylindersSupported.clear();
+        nextMisfireRequestMs = 0;
+        lastMisfireCylinder = 0;
+        MisfirePvs.clear();
+    }
+
+    /**
+     * Get the next misfire request, if one is due. The requests are mixed into the cycle of the
+     * live data, so the dashboard keeps updating while the misfire counts are read.
+     *
+     * @param nowMs current time [ms]
+     * @return MID to request with Mode 06, or -1 if nothing is due
+     */
+    public static synchronized int nextMisfireMid(long nowMs)
+    {
+        if (!misfireWanted || misfireSupport == MisfireSupport.NOT_SUPPORTED
+            || nowMs < nextMisfireRequestMs)
+        {
+            return -1;
+        }
+        nextMisfireRequestMs = nowMs + MISFIRE_REQUEST_MS;
+        if (misfireSupport == MisfireSupport.UNKNOWN)
+        {
+            // first ask which tests the vehicle has; wait a bit longer for the answer
+            nextMisfireRequestMs = nowMs + 2000;
+            return MID_SUPPORTED_A1_C0;
+        }
+        Integer next = misfireCylindersSupported.higher(lastMisfireCylinder);
+        if (next == null)
+        {
+            next = misfireCylindersSupported.first();
+        }
+        lastMisfireCylinder = next;
+        return MID_MISFIRE_CYL1 + next - 1;
+    }
+
+    /**
+     * The vehicle did not answer a misfire request (NO DATA or negative response)
+     *
+     * @param mid MID which was requested
+     */
+    public static synchronized void misfireNotAnswered(int mid)
+    {
+        if (mid == MID_SUPPORTED_A1_C0)
+        {
+            misfireSupport = MisfireSupport.NOT_SUPPORTED;
+            return;
+        }
+        misfireCylindersSupported.remove(mid - MID_MISFIRE_CYL1 + 1);
+        if (misfireCylindersSupported.isEmpty())
+        {
+            misfireSupport = MisfireSupport.NOT_SUPPORTED;
+        }
+    }
+
+    /**
+     * @param request telegram sent last
+     * @return the Mode 06 MID of the request, -1 if it was no Mode 06 request
+     */
+    static int misfireMidOf(String request)
+    {
+        String r = request == null ? "" : request.trim();
+        if (r.length() >= 4 && r.startsWith("06"))
+        {
+            try
+            {
+                return Integer.parseInt(r.substring(2, 4), 16);
+            } catch (NumberFormatException e)
+            {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Handle a Mode 06 answer
+     *
+     * @param data response bytes without the service: MID, then records of
+     *             [TID, unit/scaling, value(2), min(2), max(2)], further records start with the MID
+     */
+    public static synchronized void handleMisfireResponse(byte[] data)
+    {
+        if (data.length < 1)
+        {
+            return;
+        }
+        int mid = data[0] & 0xFF;
+        if (mid == MID_SUPPORTED_A1_C0)
+        {
+            if (data.length < 5)
+            {
+                return;
+            }
+            long mask = ((long) (data[1] & 0xFF) << 24) | ((data[2] & 0xFF) << 16)
+                        | ((data[3] & 0xFF) << 8) | (data[4] & 0xFF);
+            misfireCylindersSupported.clear();
+            for (int cyl = 1; cyl <= misfireCylinders; cyl++)
+            {
+                // bit 31 = A1, bit 30 = A2 (cylinder 1), ...
+                int bit = 31 - (MID_MISFIRE_CYL1 + cyl - 1 - 0xA1);
+                if ((mask & (1L << bit)) != 0)
+                {
+                    misfireCylindersSupported.add(cyl);
+                }
+            }
+            misfireSupport = misfireCylindersSupported.isEmpty()
+                             ? MisfireSupport.NOT_SUPPORTED : MisfireSupport.SUPPORTED;
+            nextMisfireRequestMs = 0;
+            return;
+        }
+        int cyl = mid - MID_MISFIRE_CYL1 + 1;
+        if (cyl < 1 || cyl > misfireCylinders)
+        {
+            return;
+        }
+        // records: the first one without MID (it is the message header), the others with it
+        int pos = 1;
+        while (pos + 7 < data.length)
+        {
+            int tid = data[pos] & 0xFF;
+            int value = ((data[pos + 2] & 0xFF) << 8) | (data[pos + 3] & 0xFF);
+            if (tid == TID_MISFIRE_CURRENT)
+            {
+                putMisfire(cyl, true, value);
+            } else if (tid == TID_MISFIRE_AVG10)
+            {
+                putMisfire(cyl, false, value);
+            }
+            // next record: skip value, limits and the MID of the next record
+            pos += 8;
+            if (pos < data.length && (data[pos] & 0xFF) == mid)
+            {
+                pos++;
+            }
+        }
+        if (misfireSupport == MisfireSupport.UNKNOWN)
+        {
+            misfireSupport = MisfireSupport.SUPPORTED;
+        }
+    }
+
+    private static void putMisfire(int cylinder, boolean current, int count)
+    {
+        String key = String.format("misfire_cyl%d_%s", cylinder, current ? "current" : "avg10");
+        EcuDataPv pv = (EcuDataPv) MisfirePvs.get(key);
+        if (pv == null)
+        {
+            pv = new EcuDataPv();
+            // sort order of the list: cylinder by cylinder, current drive first
+            pv.put(EcuDataPv.FID_PID, Integer.valueOf(0x600 + cylinder * 2 + (current ? 0 : 1)));
+            pv.put(EcuDataPv.FID_OFS, Integer.valueOf(0));
+            pv.put(EcuDataPv.FID_MNEMONIC, key);
+            pv.put(EcuDataPv.FID_DESCRIPT,
+                   String.format(current ? misfireLabelCurrent : misfireLabelAvg10, cylinder));
+            pv.put(EcuDataPv.FID_UNITS, "");
+            pv.put(EcuDataPv.FID_VALUE, Integer.valueOf(count));
+            MisfirePvs.put(key, pv);
+        } else
+        {
+            pv.put(EcuDataPv.FID_VALUE, Integer.valueOf(count));
+        }
+    }
+
+    /**
      * get the next available supported PID
      * @return next available supported PID
      */
@@ -564,6 +799,13 @@ public class ObdProt extends ProtoHeader
                     int svc = (Integer) getParamValue(ID_NR_SVC, buffer);
                     // get NRC code
                     int nrcCode = (Integer) getParamValue(ID_NR_CODE, buffer);
+                    // the misfire counts (Mode 06) are optional: a refusal only means
+                    // that the vehicle does not have them, the live data goes on
+                    if (svc == OBD_SVC_MON_RESULT)
+                    {
+                        misfireNotAnswered(misfireMidOf(lastTxMsg));
+                        return result;
+                    }
                     // get NRC object
                     NRC nrc = NRC.get(nrcCode);
                     // create NRC error message
@@ -656,6 +898,20 @@ public class ObdProt extends ProtoHeader
                                 break;
                         }
                         break;
+
+                    // on-board monitoring test results: misfire counts per cylinder
+                    case OBD_SVC_MON_RESULT:
+                    {
+                        String hex = new String(buffer).trim();
+                        char[] chars = hexToBytes(hex.substring(2));
+                        byte[] data = new byte[chars.length];
+                        for (int i = 0; i < chars.length; i++)
+                        {
+                            data[i] = (byte) chars[i];
+                        }
+                        handleMisfireResponse(data);
+                        break;
+                    }
 
                     case OBD_SVC_CTRL_MODE: // Test control mode
                     case OBD_SVC_VEH_INFO:  // get vehicle information (mode 9)
@@ -825,6 +1081,7 @@ public class ObdProt extends ProtoHeader
         PidPvs.clear();
         tCodes.clear();
         VidPvs.clear();
+        resetMisfire();
     }
 
     /**

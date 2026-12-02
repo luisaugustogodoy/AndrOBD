@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- texts of the main panel, misfire screen and sensor check -->
+<resources>
+    <string name="profile_civic_subtitle">G8 · R18A · automático</string>
+    <string name="panel_boost">Turbo / boost</string>
+    <string name="panel_throttle_maf">Borboleta / MAF</string>
+    <string name="panel_rail_pressure">Pressão rail</string>
+    <string name="panel_stft">STFT banco 1</string>
+    <string name="panel_ltft">LTFT banco 1</string>
+    <string name="panel_timing">Avanço de ignição</string>
+    <string name="panel_choose_value">Valor para este lugar</string>
+    <string name="panel_choose_default">Padrão do veículo</string>
+    <string name="panel_updated">Atualizado %s</string>
+    <string name="panel_vehicle_status">STATUS DO VEÍCULO:</string>
+    <string name="panel_status_hot">Motor quente: %.0f °C</string>
+    <string name="panel_status_engine_off">Motor desligado</string>
+    <string name="panel_status_warming_up">Motor aquecendo</string>
+    <string name="panel_status_ok">OK, motor funcionando</string>
+    <string name="panel_status_misfire">Falhas de ignição nesta viagem: cilindro %1$s (%2$d)</string>
+    <string name="panel_status_offline">Aguardando conexão</string>
+    <string name="panel_status_connecting">Conectando ao adaptador…</string>
+    <string name="panel_sub_boost_baro">ref. barômetro %.0f kPa</string>
+    <string name="panel_sub_boost_std">ref. 101 kPa (sem barômetro)</string>
+    <string name="panel_sub_timing">avanço %.0f°</string>
+    <string name="panel_sub_opening">abertura</string>
+    <string name="panel_sub_maf">MAF %.1f g/s</string>
+    <string name="panel_sub_hpfp">bomba de alta pressão</string>
+    <string name="panel_hint_wifi">Conecte o celular ao Wi-Fi do ELM327 e toque em Conectar</string>
+    <string name="panel_hint_bt">Ignição ligada, depois Conectar (ELM327 Bluetooth)</string>
+    <string name="panel_hint_usb">Conecte o adaptador USB e toque em Conectar</string>
+    <string name="panel_hint_demo">Veículo simulado</string>
+    <string name="panel_ecu_state">ECU: %s</string>
+    <string name="home_connect">Conectar</string>
+    <string name="home_disconnect">Desconectar</string>
+    <string name="nav_panel">Painel</string>
+    <string name="nav_engine">Motor</string>
+    <string name="nav_misfire">Misfire</string>
+    <string name="nav_diagnosis">Diagnóstico</string>
+    <string name="nav_charts">Gráficos</string>
+    <string name="nav_settings">Config</string>
+    <string name="misfire_title">Misfire</string>
+    <string name="misfire_label_current">Cilindro %d: falhas nesta viagem</string>
+    <string name="misfire_label_avg10">Cilindro %d: média das últimas 10 viagens</string>
+    <string name="misfire_header_reading">Lendo a contagem de falhas por cilindro (OBD Modo 06)…</string>
+    <string name="misfire_header_supported">Falhas de ignição contadas pela central do motor, por cilindro: nesta viagem e média das últimas 10 viagens. Estado do monitor de falhas abaixo.</string>
+    <string name="misfire_header_unsupported">Esta central do motor não informa a contagem de falhas por cilindro pelo OBD padrão (Modo 06). Só o estado do monitor de falhas aparece; os contadores exigem o protocolo da VW (TP2.0 / UDS), que este app não usa.</string>
+    <string name="misfire_header_offline">Conecte primeiro: a contagem é lida da central do motor.</string>
+    <string name="sensor_check">Verificar sensores</string>
+    <string name="sensor_check_title">Sensores deste veículo</string>
+    <string name="sensor_check_offline">Conecte primeiro: a verificação pergunta à central do motor quais valores ela informa.</string>
+    <string name="sensor_check_waiting">A central do motor ainda não listou seus valores. Tente de novo em alguns segundos.</string>
+    <string name="check_map">Pressão do coletor (MAP, PID 0B): base do boost</string>
+    <string name="check_baro">Pressão atmosférica (PID 33): referência do boost</string>
+    <string name="check_boost_ctrl">Pressão do turbo, medida / comandada (PID 70)</string>
+    <string name="check_rail">Pressão do rail de combustível (PID 23 / 59 / 22)</string>
+    <string name="check_misfire_monitor">Monitor de falhas de ignição (PID 01)</string>
+    <string name="check_misfire_counts">Contagem de falhas por cilindro (Modo 06)</string>
+    <string name="check_trims">Correção de combustível banco 1 (PID 06 / 07)</string>
+    <string name="check_timing">Avanço de ignição (PID 0E)</string>
+    <string name="check_maf">Fluxo de ar (MAF, PID 10)</string>
+    <string name="check_load">Carga calculada do motor (PID 04)</string>
+    <string name="check_voltage">Tensão do módulo (PID 42)</string>
+    <string name="check_yes">informado</string>
+    <string name="check_no">NÃO informado</string>
+    <string name="check_unknown">ainda não verificado: abra Misfire</string>
+    <string name="check_boost_note">Boost do turbo = pressão do coletor − pressão atmosférica. Sem barômetro usa-se 101,3 kPa (errado na serra).</string>
+    <string name="pref_vehicle_title">Veículo</string>
+    <string name="pref_vehicle_dialog">Veículo do painel principal</string>
+    <string name="charts_connect_first">Ainda sem valores: conecte primeiro</string>
+    <string-array name="vehicle_profile_names">
+        <item>Honda Civic 1.8 (G8)</item>
+        <item>VW Tiguan 2.0 TSI (PQ35, EA888 CCTA)</item>
+    </string-array>
+</resources>

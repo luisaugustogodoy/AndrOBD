@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- main panel: portrait -->
+    <integer name="panel_tiles_per_row">2</integer>
+    <dimen name="panel_gauge_height">150dp</dimen>
+    <dimen name="panel_tile_value_size">24sp</dimen>
+    <color name="panel_background">#FF0F141B</color>
+    <color name="panel_text">#FFF2F4F7</color>
+    <color name="panel_text_dim">#FF9AA4B2</color>
+    <color name="panel_nav_background">#FF151B23</color>
+</resources>

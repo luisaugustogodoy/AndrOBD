@@ -56,9 +56,18 @@ public class DemoVehicle
 	public static final String[] SUPPORTED_PID_RESPONSES =
 		{
 			"00BE3FB811",   // 01-20: ... 04 05 0B 0C 0D 0F 10 11 ..., next block
-			"2010000001",   // 21-40: 24, next block
+			"2030002001",   // 21-40: 23 (fuel rail), 24, 33 (barometer), next block
 			"4050000000"    // 41-60: 42 44
 		};
+
+	/**
+	 * Simulate a turbo engine with direct injection (VW 2.0 TSI) instead of the naturally
+	 * aspirated Honda engine: boost under load and high fuel rail pressure.
+	 */
+	public static volatile boolean turbo = false;
+
+	/** barometric pressure of the demo [kPa] */
+	public static final double BARO_KPA = 101.0;
 
 	/** engine speed per vehicle speed [1/min per km/h] for gears 1...5 */
 	private static final double[] RPM_PER_KMH = {0, 105, 62, 42, 30, 23};
@@ -83,6 +92,10 @@ public class DemoVehicle
 		public double mafGs;
 		public double lambda;
 		public double batteryV;
+		public double railBar;
+		public double stftPct;
+		public double ltftPct;
+		public double timingDeg;
 	}
 
 	/**
@@ -133,6 +146,8 @@ public class DemoVehicle
 
 		if (s.cranking)
 		{
+			s.railBar = turbo ? 8 : 3;
+			s.timingDeg = 5;
 			s.speedKmh = 0;
 			s.gear = 0;
 			s.rpm = 250 + 20 * Math.sin(t * 25);
@@ -173,7 +188,10 @@ public class DemoVehicle
 		}
 		s.loadPct = clamp(s.loadPct, 0, 100);
 		s.throttlePct = clamp(12 + 0.8 * (s.loadPct - 15), 0, 100);
-		s.mapKpa = clamp(22 + 0.85 * s.loadPct, 15, 99);
+		s.mapKpa = turbo
+		           // turbo: vacuum at part load, up to about 1 bar of boost under acceleration
+		           ? clamp(28 + 1.9 * s.loadPct + 55 * Math.max(0, s.accelMs2), 20, 205)
+		           : clamp(22 + 0.85 * s.loadPct, 15, 99);
 
 		// air flow from speed-density: m = p * V * VE * n / (120 * R * T)
 		double tempK = s.iatC + 273.15;
@@ -197,6 +215,13 @@ public class DemoVehicle
 
 		// battery: alternator charging, slight dip under high load
 		s.batteryV = 14.15 + 0.12 * Math.sin(2 * Math.PI * tc / 7.0) - 0.002 * s.loadPct;
+
+		// direct injection: 40 bar at idle up to about 110 bar under load
+		s.railBar = turbo ? clamp(40 + 0.9 * s.loadPct + 6 * Math.sin(tc * 1.3), 35, 120)
+		                  : 3.5 + 0.1 * Math.sin(tc);
+		s.stftPct = s.fuelCut ? 0 : 2.5 * Math.sin(2 * Math.PI * tc / 1.7);
+		s.ltftPct = 2.3;
+		s.timingDeg = s.fuelCut ? 2 : clamp(32 - 0.28 * s.loadPct + 3 * Math.sin(tc * 0.7), -5, 40);
 		return s;
 	}
 
@@ -258,11 +283,44 @@ public class DemoVehicle
 			case 0x42:      // control module voltage
 				raw = u16(s.batteryV * 1000);
 				return bytes(raw >> 8, raw & 0xFF);
+			case 0x06:      // short term fuel trim bank 1: (A - 128) * 100 / 128
+				return bytes(u8(128 + s.stftPct * 128 / 100));
+			case 0x07:      // long term fuel trim bank 1
+				return bytes(u8(128 + s.ltftPct * 128 / 100));
+			case 0x0E:      // timing advance: A / 2 - 64
+				return bytes(u8((s.timingDeg + 64) * 2));
+			case 0x23:      // fuel rail gauge pressure: 10 kPa per bit
+				raw = u16(s.railBar * 100 / 10);
+				return bytes(raw >> 8, raw & 0xFF);
+			case 0x33:      // barometric pressure [kPa]
+				return bytes(u8(BARO_KPA));
 			case 0x44:      // commanded equivalence ratio (1 / lambda), 100 % = stoichiometric
 				raw = u16(32768.0 / Math.max(0.5, Math.min(s.lambda, 2.0)));
 				return bytes(raw >> 8, raw & 0xFF);
 			default:
 				return null;
 		}
+	}
+
+	/**
+	 * Answer of the simulated ECU to a Mode 06 request
+	 *
+	 * @param mid       requested MID
+	 * @param elapsedMs time since start of the demo [ms]
+	 * @return response telegram (hex, without spaces)
+	 */
+	public String getMisfireResponse(int mid, long elapsedMs)
+	{
+		if (mid == 0xA0)
+		{
+			// MIDs A1 (general) and A2..A5 (cylinders 1..4) supported
+			return "46A0F8000000";
+		}
+		int cylinder = mid - 0xA1;
+		// cylinder 3 misfires a little after the engine got warm: something to look at
+		long seconds = elapsedMs / 1000;
+		int current = cylinder == 3 ? (int) Math.min(seconds / 20, 250) : 0;
+		int avg = cylinder == 3 ? 4 : 0;
+		return String.format("46%02X0B24%04X0000FFFF%02X0C24%04X0000FFFF", mid, avg, mid, current);
 	}
 }

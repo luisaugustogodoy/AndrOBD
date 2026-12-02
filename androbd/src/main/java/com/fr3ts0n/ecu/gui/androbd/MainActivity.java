@@ -74,6 +74,8 @@ import com.fr3ts0n.androbd.plugin.mgr.PluginManager;
 import com.fr3ts0n.ecu.EcuCodeItem;
 import com.fr3ts0n.ecu.EcuDataItem;
 import com.fr3ts0n.ecu.EcuDataItems;
+import com.fr3ts0n.ecu.metrics.VehicleMetrics;
+import com.fr3ts0n.ecu.prot.obd.DemoVehicle;
 import com.fr3ts0n.ecu.EcuDataPv;
 import com.fr3ts0n.ecu.prot.obd.ElmProt;
 import com.fr3ts0n.ecu.prot.obd.ObdProt;
@@ -174,7 +176,14 @@ public class MainActivity extends PluginManager
     private static final int REQUEST_GRAPH_DISPLAY_DONE = 7;
     private static final int REQUEST_BT_PERMISSIONS = 8;
     private static final int REQUEST_NOTIFICATIONS = 9;
-    private static final int REQUEST_DASHBOARD = 10;
+    /** main panel of the home screen, null while another screen is shown */
+    private VehiclePanel panel = null;
+    /** number of PIDs of the vehicle the polling of the panel was limited for */
+    private int panelPidCount = -1;
+    /** the misfire screen is shown */
+    private boolean misfireScreen = false;
+    /** list of the misfire counts */
+    private MisfireItemAdapter mMisfireAdapter;
     /** "Start" was pressed without the Bluetooth permission: connect once it is granted */
     private boolean startAfterPermission = false;
     /**
@@ -496,6 +505,8 @@ public class MainActivity extends PluginManager
 
                     case MESSAGE_UPDATE_VIEW:
                         refreshSensorList();
+                        panelTick();
+                        updateMisfireHeader();
                         getListView().invalidateViews();
                         break;
 
@@ -674,7 +685,9 @@ public class MainActivity extends PluginManager
         mTidAdapter = new TidItemAdapter(this, R.layout.obd_item, ObdProt.VidPvs);
         mDfcAdapter = new DfcItemAdapter(this, R.layout.obd_item, ObdProt.tCodes);
         mPluginDataAdapter = new PluginDataAdapter(this, R.layout.obd_item, mPluginPvs);
+        mMisfireAdapter = new MisfireItemAdapter(this, R.layout.obd_item, ObdProt.MisfirePvs);
         currDataAdapter = mPidAdapter;
+        applyVehicleProfile();
 
         // get list view
         mListView = getWindow().getLayoutInflater().inflate(R.layout.obd_list, null);
@@ -1580,11 +1593,6 @@ public class MainActivity extends PluginManager
                 }
                 break;
 
-            // tile dashboard closed: back to the home screen
-            case REQUEST_DASHBOARD:
-                setObdService(ObdProt.OBD_SVC_NONE, null);
-                break;
-
             // settings finished
             case REQUEST_SETTINGS:
             {
@@ -1632,6 +1640,16 @@ public class MainActivity extends PluginManager
         if (key == null || THEME_MODE.equals(key))
         {
             applyThemeMode(true);
+        }
+
+        // vehicle of the main panel
+        if (key != null && VehicleProfile.KEY_PROFILE.equals(key))
+        {
+            applyVehicleProfile();
+            if (panel != null)
+            {
+                showHomeScreen();
+            }
         }
 
         // set default comm medium
@@ -2424,6 +2442,10 @@ public class MainActivity extends PluginManager
                 PvChangeEvent.PV_ADDED
                         | PvChangeEvent.PV_CLEARED
         );
+        ObdProt.MisfirePvs.addPvChangeListener(this,
+                PvChangeEvent.PV_ADDED
+                        | PvChangeEvent.PV_CLEARED
+        );
     }
 
     /**
@@ -2436,6 +2458,7 @@ public class MainActivity extends PluginManager
         ObdProt.VidPvs.removePvChangeListener(this);
         ObdProt.tCodes.removePvChangeListener(this);
         mPluginPvs.removePvChangeListener(this);
+        ObdProt.MisfirePvs.removePvChangeListener(this);
     }
 
     /**
@@ -2911,6 +2934,19 @@ public class MainActivity extends PluginManager
      */
     private void setObdService(int newObdService, CharSequence menuTitle)
     {
+        // the misfire counts are only read while their screen is shown
+        ObdProt.misfireWanted = false;
+        misfireScreen = false;
+        View listHeader = mListView != null ? mListView.findViewById(R.id.list_header) : null;
+        if (listHeader != null)
+        {
+            listHeader.setVisibility(View.GONE);
+        }
+        if (newObdService != ObdProt.OBD_SVC_NONE)
+        {
+            leavePanel();
+        }
+
         // remember this as current OBD service
         obdService = newObdService;
         ignoreNrcs = false;
@@ -3195,24 +3231,26 @@ public class MainActivity extends PluginManager
     }
 
     /**
-     * Show the home screen: tiles for the main functions and a panel with
-     * the state of the adapter (ELM) and vehicle (ECU) connection
+     * Show the home screen: the main panel of the vehicle (gauges and tiles), the connection
+     * and the navigation to the other screens
      */
     private void showHomeScreen()
     {
         setContentView(R.layout.home_screen);
+        panel = new VehiclePanel(this, prefs);
+        panelPidCount = -1;
 
-        findViewById(R.id.home_tile_dashboard).setOnClickListener(v -> openTilesDashboard());
-        findViewById(R.id.home_tile_live_data).setOnClickListener(v ->
-                openObdService(ObdProt.OBD_SVC_DATA,
-                        R.string.home_select_sensors, R.string.home_live_data_hint));
-        findViewById(R.id.home_tile_all_sensors).setOnClickListener(v ->
-                openObdService(ObdProt.OBD_SVC_DATA, R.string.home_all_sensors, 0));
-        findViewById(R.id.home_tile_trouble_codes).setOnClickListener(v ->
-                openObdService(ObdProt.OBD_SVC_READ_CODES, R.string.home_trouble_codes, 0));
-        findViewById(R.id.home_tile_settings).setOnClickListener(v ->
+        findViewById(R.id.nav_panel).setOnClickListener(v -> { /* already here */ });
+        findViewById(R.id.nav_engine).setOnClickListener(v ->
+                openObdService(ObdProt.OBD_SVC_DATA, R.string.nav_engine, R.string.home_live_data_hint));
+        findViewById(R.id.nav_misfire).setOnClickListener(v -> showMisfireScreen());
+        findViewById(R.id.nav_diagnosis).setOnClickListener(v ->
+                openObdService(ObdProt.OBD_SVC_READ_CODES, R.string.nav_diagnosis, 0));
+        findViewById(R.id.nav_charts).setOnClickListener(v -> openPanelChart());
+        findViewById(R.id.nav_settings).setOnClickListener(v ->
                 startActivityForResult(new Intent(this, SettingsActivity.class),
                         REQUEST_SETTINGS));
+        findViewById(R.id.panel_status_line).setOnClickListener(v -> showSensorCheck());
 
         homeElmState = findViewById(R.id.home_elm_state);
         homeEcuState = findViewById(R.id.home_ecu_state);
@@ -3224,7 +3262,334 @@ public class MainActivity extends PluginManager
             resumingConnection = false;
             setMode(MODE.DEMO);
         });
+
+        // the panel has its own title: no toolbar, light icons on the dark panel
+        ActionBar bar = getSupportActionBar();
+        if (bar != null)
+        {
+            bar.hide();
+        }
+        setLightSystemBarIcons(true);
+        // the panel is looked at while driving: do not let the screen go off
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         updateHomePanel();
+        panelTick();
+    }
+
+    /**
+     * The panel is left for another screen: toolbar and system bar icons as in the rest of the app
+     */
+    private void leavePanel()
+    {
+        if (panel == null)
+        {
+            return;
+        }
+        panel = null;
+        homeElmState = null;
+        homeEcuState = null;
+        homeConnectionToggle = null;
+        homeDemo = null;
+        ActionBar bar = getSupportActionBar();
+        if (bar != null)
+        {
+            bar.show();
+        }
+        setLightSystemBarIcons(false);
+        if (!prefs.getBoolean(KEEP_SCREEN_ON, false))
+        {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+        // the lists poll all PIDs of the vehicle again
+        ObdProt.resetFixedPid();
+    }
+
+    /**
+     * @param onDarkPanel true: light icons in status and navigation bar (dark panel),
+     *                    false: icons as the theme wants them
+     */
+    private void setLightSystemBarIcons(boolean onDarkPanel)
+    {
+        androidx.core.view.WindowInsetsControllerCompat controller =
+                androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        boolean night = (getResources().getConfiguration().uiMode
+                         & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                        == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        boolean darkIcons = !onDarkPanel && !night;
+        controller.setAppearanceLightStatusBars(darkIcons);
+        controller.setAppearanceLightNavigationBars(darkIcons);
+    }
+
+    /**
+     * The library needs to know about the vehicle: number of cylinders for the misfire counts,
+     * turbo engine for the demo, texts of the misfire counts
+     */
+    private void applyVehicleProfile()
+    {
+        VehicleProfile profile = VehicleProfile.from(prefs);
+        DemoVehicle.turbo = profile.turbo;
+        ObdProt.misfireCylinders = profile.cylinders;
+        ObdProt.misfireLabelCurrent = getString(R.string.misfire_label_current);
+        ObdProt.misfireLabelAvg10 = getString(R.string.misfire_label_avg10);
+    }
+
+    /** @return true if data is coming from the vehicle (or the demo) */
+    private boolean isLive()
+    {
+        if (mode == MODE.DEMO)
+        {
+            return true;
+        }
+        if (mode != MODE.ONLINE || !isAdapterLinkUp())
+        {
+            return false;
+        }
+        // the adapter must be done with its initialisation and the detection of the vehicle
+        switch (CommService.elm.getStatus())
+        {
+            case ECU_DETECTED:
+            case CONNECTED:
+            case NODATA:
+            case DATAERROR:
+            case RXERROR:
+            case ERROR:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Regular update of the panel: keep the live data running for the values of the panel
+     * (only the PIDs it needs, for a fast refresh) and show them
+     */
+    private void panelTick()
+    {
+        if (panel == null || obdService != ObdProt.OBD_SVC_NONE)
+        {
+            return;
+        }
+        boolean live = isLive();
+        if (live)
+        {
+            if (CommService.elm.getService() != ObdProt.OBD_SVC_DATA)
+            {
+                CommService.elm.setService(ObdProt.OBD_SVC_DATA, false);
+                panelPidCount = -1;
+            }
+            // limit the polling to the values of the panel; to be repeated when the list of the
+            // PIDs of the vehicle becomes known (right after connecting)
+            int count = ObdProt.PidPvs.size();
+            if (count != panelPidCount)
+            {
+                panelPidCount = count;
+                ObdProt.resetFixedPid();
+                Set<Integer> pids = new HashSet<>();
+                for (int pid : VehicleMetrics.REQUIRED_PIDS)
+                {
+                    pids.add(pid);
+                }
+                setFixedPids(pids);
+            }
+        }
+        panel.refresh(System.currentTimeMillis(), live);
+        if (live)
+        {
+            panel.showStatus(null, null);
+        }
+    }
+
+    /**
+     * Misfire screen: misfire counts per cylinder (Mode 06) and the state of the misfire monitor
+     */
+    private void showMisfireScreen()
+    {
+        if (mode == MODE.OFFLINE)
+        {
+            Toast.makeText(this, R.string.home_connect_first, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        setObdService(ObdProt.OBD_SVC_DATA, getString(R.string.misfire_title));
+        misfireScreen = true;
+        ObdProt.misfireWanted = true;
+        // the live data keeps running for the misfire monitor, slow parameters are not needed
+        Set<Integer> pids = new HashSet<>();
+        pids.add(0x01);
+        pids.add(0x0C);
+        pids.add(0x05);
+        ObdProt.resetFixedPid();
+        setFixedPids(pids);
+        currDataAdapter = mMisfireAdapter;
+        mMisfireAdapter.setPvList(ObdProt.MisfirePvs);
+        appendMisfireMonitor();
+        getListView().setChoiceMode(ListView.CHOICE_MODE_NONE);
+        setListAdapter(mMisfireAdapter);
+        updateMisfireHeader();
+    }
+
+    /** add the state of the misfire monitor (PID 01) to the misfire list */
+    private void appendMisfireMonitor()
+    {
+        for (String mnemonic : new String[]{"status_misfires", "status_misfires_41"})
+        {
+            EcuDataItem item = EcuDataItems.byMnemonic.get(mnemonic);
+            if (item != null && item.pv != null && ObdProt.PidPvs.containsValue(item.pv)
+                && mMisfireAdapter.getPosition(item.pv) < 0)
+            {
+                mMisfireAdapter.add(item.pv);
+            }
+        }
+    }
+
+    /** text above the misfire list: what the vehicle reports */
+    private void updateMisfireHeader()
+    {
+        if (!misfireScreen)
+        {
+            return;
+        }
+        // monitor state may have become known meanwhile
+        appendMisfireMonitor();
+        TextView header = mListView.findViewById(R.id.list_header);
+        if (header == null)
+        {
+            return;
+        }
+        int text;
+        if (!isLive())
+        {
+            text = R.string.misfire_header_offline;
+        } else
+        {
+            switch (ObdProt.getMisfireSupport())
+            {
+                case SUPPORTED:
+                    text = R.string.misfire_header_supported;
+                    break;
+                case NOT_SUPPORTED:
+                    text = R.string.misfire_header_unsupported;
+                    break;
+                default:
+                    text = R.string.misfire_header_reading;
+                    break;
+            }
+        }
+        header.setText(text);
+        header.setVisibility(View.VISIBLE);
+    }
+
+    /**
+     * Charts of the main values of the panel (engine speed, speed, manifold pressure, load,
+     * coolant)
+     */
+    private void openPanelChart()
+    {
+        if (mode == MODE.OFFLINE || ObdProt.PidPvs.isEmpty())
+        {
+            Toast.makeText(this, R.string.charts_connect_first, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // all sensors which delivered something
+        mPidAdapter.setPvList(ObdProt.PidPvs);
+        String[] wanted = {"engine_speed", "vehicle_speed", "intake_manifold_pressure",
+                           "engine_load_calculated", "engine_coolant_temperature"};
+        ArrayList<Integer> positions = new ArrayList<>();
+        for (String mnemonic : wanted)
+        {
+            EcuDataItem item = EcuDataItems.byMnemonic.get(mnemonic);
+            if (item != null && item.pv != null)
+            {
+                int pos = mPidAdapter.getPosition(item.pv);
+                if (pos >= 0)
+                {
+                    positions.add(pos);
+                }
+            }
+        }
+        if (positions.isEmpty())
+        {
+            Toast.makeText(this, R.string.charts_connect_first, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int[] selected = new int[positions.size()];
+        for (int i = 0; i < selected.length; i++)
+        {
+            selected[i] = positions.get(i);
+        }
+        ChartActivity.setAdapter(mPidAdapter);
+        Intent intent = new Intent(this, ChartActivity.class);
+        intent.putExtra(ChartActivity.POSITIONS, selected);
+        intent.putExtra(ChartActivity.LIVE_UPDATE, Set.of(MODE.ONLINE, MODE.DEMO).contains(getMode()));
+        startActivityForResult(intent, REQUEST_GRAPH_DISPLAY_DONE);
+        dataViewMode = DATA_VIEW_MODE.CHART;
+    }
+
+    /**
+     * Which of the values the panel needs does the vehicle report? Answer of the engine control
+     * unit to "supported PIDs", and to the misfire counts if they were asked for.
+     */
+    void showSensorCheck()
+    {
+        String message;
+        if (!isLive())
+        {
+            message = getString(R.string.sensor_check_offline);
+        } else if (!ObdProt.isPidSupported(0x0C) && !ObdProt.isPidSupported(0x0D)
+                   && !ObdProt.isPidSupported(0x05))
+        {
+            message = getString(R.string.sensor_check_waiting);
+        } else
+        {
+            StringBuilder text = new StringBuilder();
+            VehicleProfile profile = VehicleProfile.from(prefs);
+            if (profile.turbo)
+            {
+                checkLine(text, R.string.check_map, ObdProt.isPidSupported(0x0B));
+                checkLine(text, R.string.check_baro, ObdProt.isPidSupported(0x33));
+                checkLine(text, R.string.check_boost_ctrl, ObdProt.isPidSupported(0x70));
+            }
+            checkLine(text, R.string.check_misfire_monitor, ObdProt.isPidSupported(0x01));
+            switch (ObdProt.getMisfireSupport())
+            {
+                case SUPPORTED:
+                    checkLine(text, R.string.check_misfire_counts, true);
+                    break;
+                case NOT_SUPPORTED:
+                    checkLine(text, R.string.check_misfire_counts, false);
+                    break;
+                default:
+                    text.append("? ").append(getString(R.string.check_misfire_counts))
+                        .append(": ").append(getString(R.string.check_unknown)).append("\n\n");
+                    break;
+            }
+            checkLine(text, R.string.check_rail, ObdProt.isPidSupported(0x23)
+                      || ObdProt.isPidSupported(0x59) || ObdProt.isPidSupported(0x22));
+            checkLine(text, R.string.check_load, ObdProt.isPidSupported(0x04));
+            checkLine(text, R.string.check_trims, ObdProt.isPidSupported(0x06)
+                      && ObdProt.isPidSupported(0x07));
+            checkLine(text, R.string.check_timing, ObdProt.isPidSupported(0x0E));
+            checkLine(text, R.string.check_maf, ObdProt.isPidSupported(0x10));
+            checkLine(text, R.string.check_voltage, ObdProt.isPidSupported(0x42));
+            if (profile.turbo)
+            {
+                text.append(getString(R.string.check_boost_note));
+            }
+            message = text.toString().trim();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.sensor_check_title)
+                .setMessage(message)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private void checkLine(StringBuilder text, int labelRes, boolean supported)
+    {
+        text.append(supported ? "✓ " : "✗ ")
+            .append(getString(labelRes))
+            .append(": ")
+            .append(getString(supported ? R.string.check_yes : R.string.check_no))
+            .append("\n\n");
     }
 
     /**
@@ -3235,29 +3600,6 @@ public class MainActivity extends PluginManager
         return getMode() == MODE.ONLINE
                && mCommService != null
                && mCommService.getState() == CommService.STATE.CONNECTED;
-    }
-
-    /**
-     * Open the tile dashboard from the home screen (needs a connection or the demo mode)
-     */
-    private void openTilesDashboard()
-    {
-        if (mode == MODE.OFFLINE)
-        {
-            Toast.makeText(this, R.string.home_connect_first, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (mode == MODE.ONLINE && !isAdapterLinkUp())
-        {
-            // started, but the adapter is not connected (yet)
-            Toast.makeText(this, R.string.home_wait_connected, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        // the dashboard reads live data
-        setObdService(ObdProt.OBD_SVC_DATA, getString(R.string.home_dashboard));
-        // with a result: when the dashboard is closed, the home screen is shown at once
-        // (not the list of the live data service which is selected behind the dashboard)
-        startActivityForResult(new Intent(this, TilesDashboardActivity.class), REQUEST_DASHBOARD);
     }
 
     /**
@@ -3364,10 +3706,59 @@ public class MainActivity extends PluginManager
         }
 
         homeElmState.setText(elmText);
-        homeEcuState.setText(ecuText);
-        homeConnectionToggle.setText(mode == MODE.OFFLINE ? R.string.home_start : R.string.home_stop);
+        homeEcuState.setText(getString(R.string.panel_ecu_state, ecuText));
+        homeConnectionToggle.setText(mode == MODE.OFFLINE ? R.string.home_connect : R.string.home_disconnect);
         // demo can only be started while offline
         homeDemo.setVisibility(mode == MODE.OFFLINE ? View.VISIBLE : View.GONE);
+
+        // state dot: grey offline, yellow connecting, green data, blue demo
+        int dot;
+        boolean live = isLive();
+        if (mode == MODE.DEMO)
+        {
+            dot = 0xFF5B8DEF;
+        } else if (live)
+        {
+            dot = 0xFF3DD68C;
+        } else if (mode == MODE.ONLINE)
+        {
+            dot = 0xFFF5C451;
+        } else
+        {
+            dot = 0xFF6B7280;
+        }
+        View dotView = findViewById(R.id.panel_state_dot);
+        if (dotView != null)
+        {
+            dotView.getBackground().mutate().setTint(dot);
+        }
+
+        // how to connect
+        TextView hint = findViewById(R.id.panel_hint);
+        if (hint != null)
+        {
+            int hintText;
+            if (mode == MODE.DEMO)
+            {
+                hintText = R.string.panel_hint_demo;
+            } else if (CommService.medium == CommService.MEDIUM.NETWORK)
+            {
+                hintText = R.string.panel_hint_wifi;
+            } else if (CommService.medium == CommService.MEDIUM.USB)
+            {
+                hintText = R.string.panel_hint_usb;
+            } else
+            {
+                hintText = R.string.panel_hint_bt;
+            }
+            hint.setText(hintText);
+        }
+        if (panel != null && !live)
+        {
+            panel.showStatus(getString(mode == MODE.ONLINE ? R.string.panel_status_connecting
+                                                           : R.string.panel_status_offline),
+                             VehiclePanel.Level.INFO);
+        }
     }
 
     /**
