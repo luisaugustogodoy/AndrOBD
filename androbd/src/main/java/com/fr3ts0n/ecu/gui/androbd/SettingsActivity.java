@@ -294,6 +294,24 @@ public class SettingsActivity extends AppCompatActivity
 					listContainer.getPaddingRight(),
 					listContainer.getPaddingBottom());
 			}
+
+			// the list goes on behind the navigation bar: the last entry must still scroll
+			// above it (found by the emulator walk: "Measurement units" stayed under the buttons)
+			androidx.recyclerview.widget.RecyclerView list = getListView();
+			if (list != null && insets != null)
+			{
+				int navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+				int[] listLocation = new int[2];
+				list.getLocationOnScreen(listLocation);
+				int screenBottom = fragmentView.getRootView().getHeight();
+				int hidden = listLocation[1] + list.getHeight() - (screenBottom - navBottom);
+				if (hidden > list.getPaddingBottom())
+				{
+					list.setClipToPadding(false);
+					list.setPadding(list.getPaddingLeft(), list.getPaddingTop(),
+					                list.getPaddingRight(), hidden);
+				}
+			}
 		}
 
 		/**

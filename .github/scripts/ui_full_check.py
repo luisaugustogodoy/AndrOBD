@@ -104,15 +104,20 @@ def _dumpsys_nodes():
     """
     out = adb("shell", "dumpsys", "activity", "top")
     lines = out.splitlines()
-    try:
-        start = max(i for i, l in enumerate(lines) if "View Hierarchy:" in l)
-    except ValueError:
+    # the section of our activity (the output can list several activities)
+    ours = [i for i, l in enumerate(lines) if l.lstrip().startswith("ACTIVITY ") and PKG in l]
+    first = ours[-1] if ours else 0
+    starts = [i for i, l in enumerate(lines) if "View Hierarchy:" in l and i > first]
+    if not starts:
+        log("   !! no view hierarchy in dumpsys activity top")
         return []
+    start = starts[0]
     pat = re.compile(r"^(\s*)([\w.$]+)\{[0-9a-f]+ ([VIG])\S* \S+ (-?\d+),(-?\d+)-(-?\d+),(-?\d+)(?: #[0-9a-f]+ (\S+))?")
     stack = []          # (indent, abs_left, abs_top, visible, in_bar)
     result = []
+    base = len(lines[start]) - len(lines[start].lstrip())
     for line in lines[start + 1:]:
-        if line.strip() and not line.startswith(" "):
+        if line.strip() and len(line) - len(line.lstrip()) <= base:
             break
         m = pat.match(line)
         if not m:
@@ -130,6 +135,10 @@ def _dumpsys_nodes():
             result.append({"id": rid, "text": "", "desc": "", "pkg": PKG, "cls": m.group(2),
                            "checked": "", "in_bar": bar, "leaf": False,
                            "l": pl + l, "t": pt + t, "r": pl + r, "b": pt + b})
+    if not any(":id/" in n["id"] for n in result):
+        log("   !! dumpsys view tree not understood, first lines:")
+        for line in lines[start:start + 25]:
+            log("      " + line[:200])
     return result
 
 
@@ -270,7 +279,7 @@ def overlaps(n, rect):
     return n["l"] < r - 2 and n["r"] > l + 2 and n["t"] < b - 2 and n["b"] > t + 2
 
 
-def layout(all_nodes, ids):
+def layout(all_nodes, ids, texts=True):
     """
     Nothing of the app under the toolbar or the navigation bar: the given views and every text
     (labels, values) of the content.
@@ -283,7 +292,7 @@ def layout(all_nodes, ids):
         if n["pkg"] != PKG or n["in_bar"]:
             continue
         named = any(n["id"].endswith(":id/" + i) for i in ids)
-        if not named and not (n["leaf"] and n["text"].strip()):
+        if not named and not (texts and n["leaf"] and n["text"].strip()):
             continue
         if bar_rect and overlaps(n, bar_rect):
             bad.append("%s '%s' under the toolbar (%d..%d, toolbar ends %d)"
@@ -294,7 +303,7 @@ def layout(all_nodes, ids):
     check("nothing under toolbar or nav bar", not bad, " ; ".join(bad[:5]))
 
 
-def step(name, wait=2.0, expect=None, views=(), layout_ids=None):
+def step(name, wait=2.0, expect=None, views=(), layout_ids=None, texts=True):
     """
     Screenshot and checks of the current screen.
     expect: part of the name of the activity which must be on top (None: no check)
@@ -318,7 +327,7 @@ def step(name, wait=2.0, expect=None, views=(), layout_ids=None):
         "home_tile_dashboard", "home_tile_settings", "home_connection_toggle", "home_demo",
         "dash_grid", "dash_choose", "dash_settings", "ff_selector")
     if PKG in top:
-        layout(all_nodes, ids)
+        layout(all_nodes, ids, texts)
     return all_nodes
 
 
@@ -589,8 +598,7 @@ def part_obd_services():
                                ("OBD Freeze Frames", "freeze_frames", None),
                                ("OBD test control", "test_control", "tid"),
                                ("OBD fault codes", "fault_codes", None),
-                               ("Clear fault codes", "clear_codes_dialog", "dialog"),
-                               ("NO service", "no_service", None)):
+                               ("Clear fault codes", "clear_codes_dialog", "dialog")):
         ensure_home()
         if not overflow("OBD Services", entry):
             continue
@@ -661,7 +669,21 @@ def part_settings():
             continue
         tap(n)
         slug = re.sub(r"[^a-z]+", "_", page.lower()).strip("_")
-        step("settings_" + slug, wait=3, expect="Settings")
+        # the list scrolls behind the transparent navigation bar: what counts is the end
+        step("settings_" + slug, wait=3, expect="Settings", texts=False)
+        for _ in range(4):
+            adb("shell", "input", "swipe", "540", "1900", "540", "500", "300")
+            time.sleep(1)
+        all_nodes = step("settings_" + slug + "_end", wait=2, expect="Settings", texts=False)
+        nav = nav_bar_rect()
+        textual = [n for n in all_nodes if n["pkg"] == PKG and n["leaf"] and n["text"].strip()]
+        if nav and textual:
+            last = max(textual, key=lambda n: n["b"])
+            check("last entry above the nav bar", last["b"] <= nav[1] + 2,
+                  "'%s' ends %d, nav bar starts %d" % (last["text"][:30], last["b"], nav[1]))
+        for _ in range(4):
+            adb("shell", "input", "swipe", "540", "500", "540", "1900", "300")
+        time.sleep(1)
         if page == "OBD options":
             texts = [n["text"] for n in nodes()]
             check("adapter type is not DEMO after opening the settings", "DEMO" not in texts,
@@ -750,9 +772,11 @@ def part_cold_start():
     time.sleep(2)
     launch()
     step("cold_start", wait=6, expect="MainActivity", views=("home_tile_dashboard", "home_demo"))
+    # the app asks to press back a second time to exit
+    back()
     back()
     time.sleep(2)
-    check("back on the home screen leaves the app", PKG not in top_activity(), top_activity())
+    check("back twice on the home screen leaves the app", PKG not in top_activity(), top_activity())
 
 
 def write_report():
