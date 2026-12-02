@@ -175,6 +175,8 @@ public class MainActivity extends PluginManager
     private static final int REQUEST_BT_PERMISSIONS = 8;
     private static final int REQUEST_NOTIFICATIONS = 9;
     private static final int REQUEST_DASHBOARD = 10;
+    /** "Start" was pressed without the Bluetooth permission: connect once it is granted */
+    private boolean startAfterPermission = false;
     /**
      * Android allows only ONE permission request at a time and answers any further one at once
      * with an empty result ("cancelled"). Never start a second request while one is open.
@@ -842,6 +844,43 @@ public class MainActivity extends PluginManager
     }
 
     /**
+     * @return the Bluetooth permissions which are not granted yet
+     */
+    private ArrayList<String> missingBluetoothPermissions()
+    {
+        ArrayList<String> missing = new ArrayList<>();
+        String[] needed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                          ? new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}
+                          : new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+        for (String permission : needed)
+        {
+            if (ActivityCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED)
+            {
+                missing.add(permission);
+            }
+        }
+        return missing;
+    }
+
+    /**
+     * "Start" without the Bluetooth permission: ask for it instead of opening the device list
+     * (which Android would stop with a SecurityException)
+     *
+     * @return true if the permission is missing and was asked for
+     */
+    private boolean askBluetoothPermissionToStart()
+    {
+        ArrayList<String> missing = missingBluetoothPermissions();
+        if (missing.isEmpty())
+        {
+            return false;
+        }
+        startAfterPermission = true;
+        requestPermissionsOnce(missing, REQUEST_BT_PERMISSIONS);
+        return true;
+    }
+
+    /**
      * Initialize selected operation mode mode
      */
     protected void initSelectedMode()
@@ -958,14 +997,37 @@ public class MainActivity extends PluginManager
 
         if (requestCode == REQUEST_BT_PERMISSIONS)
         {
+            boolean wantedToStart = startAfterPermission;
+            startAfterPermission = false;
             // decide by the real permission state, not only by the answer
             if (hasBluetoothPermissions())
             {
-                initSelectedMode();
+                if (wantedToStart)
+                {
+                    mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+                    setMode(MODE.ONLINE);
+                } else
+                {
+                    initSelectedMode();
+                }
             }
             else
             {
                 Toast.makeText(this, R.string.permission_bluetooth_denied, Toast.LENGTH_LONG).show();
+                // denied for good: Android shows no question any more, only the app settings help
+                boolean askedForGood = false;
+                for (String permission : permissions)
+                {
+                    if (!ActivityCompat.shouldShowRequestPermissionRationale(this, permission))
+                    {
+                        askedForGood = true;
+                    }
+                }
+                if (wantedToStart && askedForGood)
+                {
+                    startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                             Uri.fromParts("package", getPackageName(), null)));
+                }
             }
         }
     }
@@ -2405,7 +2467,10 @@ public class MainActivity extends PluginManager
                             break;
 
                         case BLUETOOTH:
-                            if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled())
+                            if (askBluetoothPermissionToStart())
+                            {
+                                mode = MODE.OFFLINE;
+                            } else if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled())
                             {
                                 Toast.makeText(this, getString(R.string.none_found), Toast.LENGTH_SHORT).show();
                                 mode = MODE.OFFLINE;
@@ -2431,7 +2496,10 @@ public class MainActivity extends PluginManager
                             break;
 
                         case BLE:
-                            if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled())
+                            if (askBluetoothPermissionToStart())
+                            {
+                                mode = MODE.OFFLINE;
+                            } else if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled())
                             {
                                 Toast.makeText(this, getString(R.string.none_found), Toast.LENGTH_SHORT).show();
                                 mode = MODE.OFFLINE;

@@ -92,7 +92,10 @@ public class BtDeviceListActivity extends AppCompatActivity
 
 		// Get the local Bluetooth adapter
 		mBtAdapter = BluetoothAdapter.getDefaultAdapter();
-		stopDeviceScan();
+		// without the permission Android stops the app (SecurityException)
+		if (hasScanPermissions()) {
+			stopDeviceScan();
+		}
 
 		// Find and set up the RecyclerView for paired devices
 		RecyclerView pairedListView = findViewById(R.id.list);
@@ -183,8 +186,39 @@ public class BtDeviceListActivity extends AppCompatActivity
 		}
 	}
 
+	/**
+	 * @return true if the Bluetooth permissions to list and scan devices are granted
+	 */
+	protected boolean hasScanPermissions() {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+			return true;
+		}
+		return ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+		       && ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+	}
+
+	@Override
+	public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+	                                       @NonNull int[] grantResults) {
+		super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+		// an empty result is no answer (request cancelled)
+		if (grantResults.length == 0) {
+			return;
+		}
+		if (hasScanPermissions()) {
+			startDeviceScan();
+		} else {
+			android.widget.Toast.makeText(this, R.string.permission_bluetooth_denied,
+			                              android.widget.Toast.LENGTH_LONG).show();
+			finish();
+		}
+	}
+
 	@SuppressLint("MissingPermission") // permission is checked before
 	protected void startDeviceScan() {
+		if (!hasScanPermissions()) {
+			return;
+		}
 		if(mBtAdapter != null && mBtAdapter.isEnabled())
 		{
 			// Get a set of currently paired devices
@@ -199,7 +233,14 @@ public class BtDeviceListActivity extends AppCompatActivity
 
 	@SuppressLint("MissingPermission") // permission is checked before
 	protected void stopDeviceScan() {
+		if (mBtAdapter == null || !hasScanPermissions()) {
+			return;
+		}
+		try {
 			// Cancel discovery because it's costly and we're about to connect
 			mBtAdapter.cancelDiscovery();
+		} catch (SecurityException e) {
+			log.log(Level.WARNING, "cancelDiscovery", e);
+		}
 	}
 }

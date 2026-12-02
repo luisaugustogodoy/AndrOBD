@@ -135,11 +135,9 @@ def _dumpsys_nodes():
 
 def nodes():
     """all views of the screen as dicts; uiautomator, or the view tree of dumpsys if the screen is never idle"""
-    for _ in range(2):
-        result = _uiautomator_nodes()
-        if result is not None:
-            return result
-        time.sleep(1)
+    result = _uiautomator_nodes()
+    if result is not None:
+        return result
     log("   (screen never idle: view tree from dumpsys)")
     return _dumpsys_nodes()
 
@@ -240,7 +238,11 @@ def dismiss_system_dialogs():
             check("no 'isn't responding' dialog of AndrOBD", False, title)
             STEP_NO[0] += 1
             shot("%02d_anr_dialog" % STEP_NO[0])
-        tap(wait)
+            tap(wait)
+        else:
+            # another app (the launcher of the slow emulator): close it, it comes back by itself
+            close = find(all_nodes, view_id="aerr_close")
+            tap(close or wait)
         time.sleep(2)
 
 
@@ -433,17 +435,24 @@ def first_list_items(count=2):
 
 def part_first_start():
     launch()
-    for i in range(8):
+    for i in range(12):
         dismiss_system_dialogs()
+        top = top_activity()
+        if "permissioncontroller" not in top:
+            if i > 0 or PKG in top:
+                break
+            time.sleep(3)
+            continue
         all_nodes = nodes()
         n = (find(all_nodes, view_id="permission_allow_button")
              or find(all_nodes, view_id="permission_allow_foreground_only_button")
              or find(all_nodes, text="Allow"))
         if not n:
-            break
+            time.sleep(3)
+            continue
         STEP_NO[0] += 1
         shot("%02d_permission_dialog" % STEP_NO[0])
-        log("   permission dialog: tapping " + n["text"])
+        log("   permission dialog: tapping " + (n["text"] or n["id"]))
         tap(n)
         time.sleep(3)
     step("home_first_start", wait=4, expect="MainActivity", views=("home_tile_dashboard", "home_demo"))
@@ -770,7 +779,10 @@ def main():
             for f in fs if f.endswith(".apk")]
     log(adb("install", "-r", apks[0]).strip())
     # the system needs some time after the boot
-    time.sleep(30)
+    time.sleep(60)
+    dismiss_system_dialogs()
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(5)
     dismiss_system_dialogs()
     adb("shell", "logcat", "-c")
     adb("shell", "logcat", "-b", "crash", "-c")

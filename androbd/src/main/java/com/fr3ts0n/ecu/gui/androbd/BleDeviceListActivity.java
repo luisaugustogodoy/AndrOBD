@@ -1,18 +1,14 @@
 package com.fr3ts0n.ecu.gui.androbd;
 
-import android.Manifest;
 import android.annotation.SuppressLint;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 
 import androidx.annotation.RequiresApi;
-import androidx.core.app.ActivityCompat;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @RequiresApi (api = Build.VERSION_CODES.LOLLIPOP)
@@ -30,25 +26,25 @@ public class BleDeviceListActivity
     @SuppressLint("InlinedApi")
     @Override
     protected void startDeviceScan() {
-        ArrayList<String> missingPermissions = new ArrayList<>();
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
-            missingPermissions.add(Manifest.permission.BLUETOOTH_SCAN);
-        }
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            missingPermissions.add(Manifest.permission.BLUETOOTH_CONNECT);
-        }
-        if (!missingPermissions.isEmpty()) {
-            ActivityCompat.requestPermissions(this, missingPermissions.toArray(new String[0]), 1);
+        // the permissions are requested when the list opens; the scan starts once they are granted
+        if (!hasScanPermissions() || mBtAdapter == null || !mBtAdapter.isEnabled()) {
             return;
         }
         leScanner = mBtAdapter.getBluetoothLeScanner();
-        leScanner.startScan(scanCallback);
+        if (leScanner != null) {
+            leScanner.startScan(scanCallback);
+        }
     }
 
     @SuppressLint("MissingPermission") // permission is checked before
     protected void stopDeviceScan() {
-        if(leScanner != null)
-            leScanner.stopScan(scanCallback);
+        if (leScanner != null && hasScanPermissions()) {
+            try {
+                leScanner.stopScan(scanCallback);
+            } catch (SecurityException | IllegalStateException e) {
+                log.warning("stopScan: " + e);
+            }
+        }
     }
 
     final ScanCallback scanCallback = new ScanCallback() {

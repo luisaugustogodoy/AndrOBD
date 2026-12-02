@@ -246,6 +246,44 @@ public class LaunchSmokeTest
 	}
 
 	/**
+	 * Start without the Bluetooth permission must ask for it, not open the device list: Android
+	 * stopped the app there with a SecurityException (found by the emulator walk).
+	 */
+	@Test
+	public void startWithoutBluetoothPermissionAsksInsteadOfCrashing() throws Exception
+	{
+		try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class))
+		{
+			scenario.onActivity(activity ->
+			{
+				// the user denied the question of the first start
+				activity.onRequestPermissionsResult(8,
+					new String[]{android.Manifest.permission.BLUETOOTH_SCAN,
+					             android.Manifest.permission.BLUETOOTH_CONNECT},
+					new int[]{android.content.pm.PackageManager.PERMISSION_DENIED,
+					          android.content.pm.PackageManager.PERMISSION_DENIED});
+			});
+			while (nextStartedActivity() != null)
+			{
+				// forget what was started before
+			}
+			scenario.onActivity(activity -> activity.findViewById(R.id.home_connection_toggle).performClick());
+			Intent started;
+			while ((started = nextStartedActivity()) != null)
+			{
+				String target = started.getComponent() != null ? started.getComponent().getClassName() : "";
+				assertTrue("device list opened without permission",
+				           !target.endsWith("BtDeviceListActivity") && !target.endsWith("BleDeviceListActivity"));
+			}
+			scenario.onActivity(activity ->
+			{
+				TextView toggle = activity.findViewById(R.id.home_connection_toggle);
+				assertEquals("still offline", activity.getString(R.string.home_start), toggle.getText().toString());
+			});
+		}
+	}
+
+	/**
 	 * A cancelled permission request (empty result, e.g. interrupted by another request) is no
 	 * answer: the app must neither crash nor ask again from there.
 	 */
