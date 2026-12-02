@@ -3555,8 +3555,10 @@ public class MainActivity extends PluginManager
      */
     int[] panelChartPositions()
     {
-        // all sensors which delivered something
+        // all sensors which delivered something, with their data series for the chart
+        // (setPvList fills the list without creating the series)
         mPidAdapter.setPvList(ObdProt.PidPvs);
+        mPidAdapter.addAllDataSeries();
         List<String> wanted = Arrays.asList("engine_speed", "vehicle_speed",
                                             "intake_manifold_pressure", "engine_load_calculated",
                                             "engine_coolant_temperature");
